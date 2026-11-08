@@ -3,6 +3,7 @@ package vault
 import (
 	"crypto/rand"
 	"fmt"
+	"runtime/debug"
 
 	"golang.org/x/crypto/argon2"
 )
@@ -26,13 +27,13 @@ type KDFParams struct {
 	Salt      []byte `json:"salt,omitempty"` // encoding/json writes []byte as base64
 }
 
-// DefaultKDF is what a new passphrase or recovery slot gets: about half a
-// second and 256 MiB on a 2024 laptop. The memory is the point: it is what
-// makes guessing on a GPU expensive
+// DefaultKDF is what a new passphrase or recovery slot gets: RFC 9106's
+// setting for machines short on memory, about 0.05 s and 64 MiB on an M2.
+// The memory is the point: it is what makes guessing on a GPU expensive.
 var DefaultKDF = KDFParams{
 	Algorithm: AlgorithmArgon2id,
 	Time:      3,
-	MemoryKiB: 256 * 1024,
+	MemoryKiB: 64 * 1024,
 	Threads:   4,
 }
 
@@ -70,5 +71,10 @@ func deriveKey(secret []byte, params KDFParams) ([]byte, error) {
 		params.Threads < 1 {
 		return nil, fmt.Errorf("vault: argon2id parameters out of range: t=%d m=%d p=%d", params.Time, params.MemoryKiB, params.Threads)
 	}
-	return argon2.IDKey(secret, params.Salt, params.Time, params.MemoryKiB, params.Threads, keySize), nil
+
+	key := argon2.IDKey(secret, params.Salt, params.Time, params.MemoryKiB, params.Threads, keySize)
+	// Argon2 has just used MemoryKiB of scratch memory. Give it back to the
+	// operating system nowl otherwise the process keeps it for minutes.
+	debug.FreeOSMemory()
+	return key, nil
 }
