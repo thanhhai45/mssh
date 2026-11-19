@@ -7,16 +7,30 @@ import (
 	"runtime"
 	"testing"
 	"time"
+
+	"mssh/internal/vault"
 )
 
-// openTest opens a throwaway database inside the test's temp dir.
+// openTest opens a throwaway database inside the test's temp dir, with an
+// unlocked vault attached, the way main sets it up.
 func openTest(t *testing.T) *Store {
 	t.Helper()
-	s, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	return openTestAt(t, filepath.Join(t.TempDir(), "test.db"))
+}
+
+func openTestAt(t *testing.T, path string) *Store {
+	t.Helper()
+	s, err := Open(path)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
 	t.Cleanup(func() { _ = s.Close() })
+
+	secretsVault := vault.New(s, vault.NewMemoryDeviceKey())
+	if err := secretsVault.Initialize(); err != nil {
+		t.Fatalf("vault Initialize: %v", err)
+	}
+	s.UseSealer(secretsVault)
 	return s
 }
 

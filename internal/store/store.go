@@ -13,8 +13,9 @@ import (
 )
 
 type Store struct {
-	db  *sql.DB
-	now func() int64
+	db     *sql.DB
+	now    func() int64
+	sealer Sealer // nil until UseSealer; secrets are unavailable without it
 }
 
 func DefaultPath() (string, error) {
@@ -33,7 +34,7 @@ func Open(path string) (*Store, error) {
 	// connection. Setting them once with a plain Exec would only affect
 	// whichever connection happened to serve that call.
 	dsn := fmt.Sprintf(
-		"file:%s?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)",
+		"file:%s?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=secure_delete(1)",
 		path,
 	)
 

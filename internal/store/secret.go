@@ -8,6 +8,23 @@ import (
 	"strings"
 )
 
+// Sealer encrypts and decrypts secrets. *vault.Vault is the one in use; the
+// store only needs these two methods, and knows nothing about keys.
+type Sealer interface {
+	Seal(plaintext []byte, associated []byte) ([]byte, error)
+	Open(blob []byte, associated []byte) ([]byte, error)
+}
+
+// ErrNoSealer means UseSealer was never called. Reading or writing a secret
+// without one would mean plain text, so it is an error instead.
+var ErrNoSealer = errors.New("store: no sealer attached, secrets are unavailable")
+
+// UseSealer attaches the vault. main calls it once, before anything reads a
+// secret, which is why the field needs no mutex.
+func (s *Store) UseSealer(sealer Sealer) {
+	s.sealer = sealer
+}
+
 // Names a secret is stored under. Constants rather than string literals at
 // each call site: a typo would store a secret that nothing ever reads back,
 // with no error anywhere - the 'keydow' bug, in the database this time.
@@ -32,13 +49,23 @@ var (
 	workspaceSecrets  = secretTable{name: "workspace_secrets", ownerColumn: "workspace_id"}
 )
 
+// secretAssociated names where a secret lives. Sealed with it, a secret
+// copied to another row — another connection, another name — fails to open.
+func secretAssociated(table secretTable, ownerID string, name string) []byte {
+	return []byte(table.name + "|" + ownerID + "|" + name)
+}
+
 func (s *Store) getSecret(table secretTable, ownerID string, name string) (string, error) {
-	var value string
+	if s.sealer == nil {
+		return "", ErrNoSealer
+	}
+
+	var ciphertext []byte
 	err := s.db.QueryRow(
-		`SELECT value FROM `+table.name+
+		`SELECT ciphertext FROM `+table.name+
 			` WHERE `+table.ownerColumn+` = ? AND name = ?`,
 		ownerID, name,
-	).Scan(&value)
+	).Scan(&ciphertext)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		// The owner and the name, never the value: an error is the most
@@ -48,6 +75,17 @@ func (s *Store) getSecret(table secretTable, ownerID string, name string) (strin
 	if err != nil {
 		return "", fmt.Errorf("read secret: %w", err)
 	}
+	if ciphertext == nil {
+		// A row from before 007 that EncryptLegacySecrets has not reached.
+		return "", fmt.Errorf("%s %q of %s is not encrypted yet", table.name, name, ownerID)
+	}
+
+	plaintext, err := s.sealer.Open(ciphertext, secretAssociated(table, ownerID, name))
+	if err != nil {
+		return "", fmt.Errorf("%s %q of %s: %w", table.name, name, ownerID, err)
+	}
+	value := string(plaintext)
+	clear(plaintext)
 	return value, nil
 }
 
@@ -60,12 +98,21 @@ func (s *Store) setSecret(table secretTable, ownerID string, name string, value 
 		// To remove a secret, call deleteSecret.
 		return fmt.Errorf("refusing to store an empty secret")
 	}
+	if s.sealer == nil {
+		return ErrNoSealer
+	}
 
-	_, err := s.db.Exec(
-		`INSERT INTO `+table.name+` (`+table.ownerColumn+`, name, value, updated_at)
-			VALUES (?, ?, ?, ?) ON CONFLICT(`+table.ownerColumn+`,name)
-			DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-		ownerID, name, value, s.now(),
+	ciphertext, err := s.sealer.Seal([]byte(value), secretAssociated(table, ownerID, name))
+	if err != nil {
+		return fmt.Errorf("seal secret: %w", err)
+	}
+
+	// value is written as '' and never holds anything again; see 007.
+	_, err = s.db.Exec(
+		`INSERT INTO `+table.name+` (`+table.ownerColumn+`, name, value, ciphertext, updated_at)
+			VALUES (?, ?, '', ?, ?) ON CONFLICT(`+table.ownerColumn+`,name)
+			DO UPDATE SET value = '', ciphertext = excluded.ciphertext, updated_at = excluded.updated_at`,
+		ownerID, name, ciphertext, s.now(),
 	)
 	if err != nil {
 		return fmt.Errorf("write secret: %w", err)
