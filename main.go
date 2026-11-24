@@ -39,6 +39,10 @@ func main() {
 
 	log.Printf("mssh: database at %s", dbPath)
 
+	// Before anything reads or writes a secret: the keychain move below
+	// writes passwords, and they must arrive encrypted.
+	openVault(st, dbPath)
+
 	passwords := st.ConnectionPasswords()
 
 	// Passwords saved by versions before 0.6 are in the macOS keychain. Move
