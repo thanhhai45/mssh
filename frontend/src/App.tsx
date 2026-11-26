@@ -12,7 +12,7 @@ import {router} from '@/router'
 
 function App() {
     return (
-        <ThemeProvider defaultTheme="system" storageKey="mssh-ui-theme">
+        <ThemeProvider defaultTheme="dark" storageKey="mssh-ui-theme">
             <TooltipProvider delayDuration={200}>
                 <SettingsProvider>
                     <TerminalSettingsSync/>

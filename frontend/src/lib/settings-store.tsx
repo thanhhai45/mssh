@@ -11,7 +11,7 @@ import {api, errorMessage} from '@/lib/api'
  * nothing at all in Go.
  */
 export const SETTING_DEFAULTS = {
-    'terminal.fontFamily': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+    'terminal.fontFamily': "'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
     'terminal.fontSize': '13',
     'terminal.lineHeight': '1.2',
     'terminal.cursorStyle': 'block',

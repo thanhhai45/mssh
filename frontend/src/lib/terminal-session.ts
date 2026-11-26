@@ -42,7 +42,7 @@ let terminalOptions: ITerminalOptions = {
   allowProposedApi: true,
   convertEol: false,
   fontSize: 13,
-  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+  fontFamily: "'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
   lineHeight: 1.2,
   cursorStyle: 'block',
   cursorBlink: true,
