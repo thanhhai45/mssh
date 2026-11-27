@@ -97,7 +97,7 @@ function MiniTerminal({theme, fontFamily, className}: {theme: ITheme; fontFamily
             // The border is for the light palettes: white on a white card would
             // otherwise have no edge at all.
             className={cn(
-                'grid gap-0.5 overflow-hidden rounded border border-border p-2 text-[10px] leading-snug whitespace-pre',
+                'grid gap-0.5 overflow-hidden rounded border border-border p-2 text-sm leading-snug whitespace-pre',
                 className,
             )}
             style={{backgroundColor: theme.background, color: theme.foreground, fontFamily}}
@@ -144,7 +144,7 @@ function ThemeCard({
             {children}
             <span className="grid px-1 leading-tight">
                 <span className="text-xs font-medium">{label}</span>
-                {description && <span className="text-[11px] text-muted-foreground">{description}</span>}
+                {description && <span className="text-sm text-muted-foreground">{description}</span>}
             </span>
         </button>
     )

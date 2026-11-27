@@ -9,18 +9,18 @@ import {label} from '@/lib/shortcuts'
 export function RootLayout() {
     return (
         <SidebarProvider>
-            <AppSidebar/>
+            <AppSidebar variant="floating"/>
             {/* min-w-0: a flex child will not shrink below its content without it,
                 so one wide table would push every page past the window edge. */}
-            <SidebarInset className="min-w-0">
-                <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+            <SidebarInset className="m-2 h-[calc(100svh-1rem)] min-w-0 overflow-hidden rounded-xl border bg-surface md:ml-0">
+                <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
                     <SidebarTrigger className="-ml-1"/>
                     <HeaderBreadcrumb/>
-                    <kbd className="ml-auto hidden shrink-0 rounded border bg-muted px-1.5 py-0.5 font-sans text-[11px] text-muted-foreground sm:inline">
+                    <kbd className="ml-auto hidden shrink-0 rounded border bg-muted px-1.5 py-0.5 font-sans text-sm text-muted-foreground sm:inline">
                         {label('palette')}
                     </kbd>
                 </header>
-                <div className="flex flex-1 flex-col gap-4 p-6">
+                <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-6">
                     <Outlet/>
                 </div>
             </SidebarInset>

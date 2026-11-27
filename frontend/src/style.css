@@ -14,6 +14,8 @@ body {
     --font-heading: var(--font-sans);
     --font-sans: 'IBM Plex Sans Variable', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --text-xs: 0.875rem;
+    --text-xs--line-height: 1.25rem;
     --color-surface: var(--surface);
     --color-surface-sunken: var(--surface-sunken);
     --color-ok: var(--ok);
@@ -150,11 +152,9 @@ body {
     @apply border-border outline-ring/50;
     }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground text-base;
     }
   html {
     @apply font-sans;
-    /* The design is dense: 13px body text, as in every screen of it. */
-    font-size: 13px;
     }
 }

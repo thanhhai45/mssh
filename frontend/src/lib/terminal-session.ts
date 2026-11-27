@@ -41,7 +41,7 @@ let terminalOptions: ITerminalOptions = {
   // bar reports "No matches" for text plainly on the screen.
   allowProposedApi: true,
   convertEol: false,
-  fontSize: 13,
+  fontSize: 14,
   fontFamily: "'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
   lineHeight: 1.2,
   cursorStyle: 'block',
