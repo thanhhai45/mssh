@@ -1,0 +1,98 @@
+Linux
+@@stat
+cpu  155001 0 348858 531185031 827 0 29611 0 0 0
+cpu0 25055 0 92586 66305758 441 0 16119 0 0 0
+cpu1 23287 0 62100 66338111 95 0 6345 0 0 0
+cpu2 22914 0 50991 66367794 81 0 3219 0 0 0
+cpu3 21831 0 45011 66388423 78 0 1802 0 0 0
+cpu4 21500 0 34525 66410662 45 0 1033 0 0 0
+cpu5 20601 0 35124 66413753 57 0 640 0 0 0
+cpu6 19810 0 28518 66423490 27 0 451 0 0 0
+cpu7 0 0 0 66537036 0 0 0 0 0 0
+intr 288677511 0 771177 265986429 0 0 0 747 0 0 0 0 20844785 0 3253 1 23418 13 10842 0 0 0 11975 0 1 954052 69708 1108 0 0 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ctxt 46164153
+btime 1795207007
+processes 614747
+procs_running 1
+procs_blocked 0
+softirq 13292747 0 2412966 381 1031611 11976 0 1851 7975156 0 1858806
+@@meminfo
+MemTotal:        2024664 kB
+MemFree:         1568020 kB
+MemAvailable:    1728356 kB
+Buffers:             108 kB
+Cached:           218332 kB
+SwapCached:            0 kB
+Active:            44192 kB
+Inactive:         260028 kB
+Active(anon):      16076 kB
+Inactive(anon):    91664 kB
+Active(file):      28116 kB
+Inactive(file):   168364 kB
+Unevictable:           0 kB
+Mlocked:               0 kB
+SwapTotal:       3073232 kB
+SwapFree:        3073232 kB
+Dirty:               180 kB
+Writeback:             0 kB
+AnonPages:         81368 kB
+Mapped:            83616 kB
+Shmem:             22196 kB
+KReclaimable:      51872 kB
+Slab:              94608 kB
+SReclaimable:      51872 kB
+SUnreclaim:        42736 kB
+KernelStack:        4368 kB
+PageTables:         3044 kB
+SecPageTables:         0 kB
+NFS_Unstable:          0 kB
+Bounce:                0 kB
+WritebackTmp:          0 kB
+CommitLimit:     4085564 kB
+Committed_AS:     967588 kB
+VmallocTotal:   135288315904 kB
+VmallocUsed:       14552 kB
+VmallocChunk:          0 kB
+Percpu:             2336 kB
+AnonHugePages:         0 kB
+ShmemHugePages:        0 kB
+ShmemPmdMapped:        0 kB
+FileHugePages:         0 kB
+FilePmdMapped:         0 kB
+Balloon:               0 kB
+GPUActive:             0 kB
+GPUReclaim:            0 kB
+@@loadavg
+0.00 0.00 0.00 1/268 10
+@@uptime
+665370.38 5311850.33
+@@netdev
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+@@df
+Filesystem           1024-blocks    Used Available Capacity Mounted on
+overlay               56033280  20801056  35232224  37% /
+tmpfs                    65536         0     65536   0% /dev
+shm                    1011712         0   1011712   0% /dev/shm
+/dev/vdb1             56033280  20801056  35232224  37% /etc/hostname
+/dev/vdb1             56033280  20801056  35232224  37% /etc/hosts
+/dev/vdb1             56033280  20801056  35232224  37% /etc/resolv.conf
+tmpfs                        4         0         4   0% /proc/asound
+tmpfs                    65536         0     65536   0% /proc/interrupts
+tmpfs                    65536         0     65536   0% /proc/keys
+tmpfs                    65536         0     65536   0% /proc/timer_list
+tmpfs                        4         0         4   0% /sys/firmware
+@@dfi
+Filesystem              Inodes      Used Available Capacity Mounted on
+overlay                      0         0         0   0% /
+tmpfs                   253083        15    253068   0% /dev
+shm                     253083         1    253082   0% /dev/shm
+/dev/vdb1                    0         0         0   0% /etc/hostname
+/dev/vdb1                    0         0         0   0% /etc/hosts
+/dev/vdb1                    0         0         0   0% /etc/resolv.conf
+tmpfs                        1         1         0 100% /proc/asound
+tmpfs                   253083        15    253068   0% /proc/interrupts
+tmpfs                   253083        15    253068   0% /proc/keys
+tmpfs                   253083        15    253068   0% /proc/timer_list
+tmpfs                        1         1         0 100% /sys/firmware

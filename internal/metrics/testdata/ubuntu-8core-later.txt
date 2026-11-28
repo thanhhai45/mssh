@@ -1,0 +1,66 @@
+Linux
+@@stat
+cpu  10700 500 3250 82900 1100 0 250 300 60 0
+cpu0 1500 60 425 10200 125 0 25 40 6 0
+cpu1 1300 60 375 10450 125 0 25 40 6 0
+cpu2 1300 60 375 10450 125 0 25 40 6 0
+cpu3 1300 60 375 10450 125 0 25 40 6 0
+cpu4 1300 60 375 10450 125 0 25 40 6 0
+cpu5 1300 60 375 10450 125 0 25 40 6 0
+cpu6 1300 60 375 10450 125 0 25 40 6 0
+cpu7 1300 60 375 10450 125 0 25 40 6 0
+intr 123456789 9 0 0 0 0 0 0 0 0
+ctxt 987654321
+btime 1764000000
+processes 123456
+procs_running 2
+procs_blocked 0
+softirq 4567890 0 123 0 456 0 0 789 0 0 1011
+@@meminfo
+MemTotal:       16318412 kB
+MemFree:         1203456 kB
+MemAvailable:    9876544 kB
+Buffers:          456780 kB
+Cached:          7654320 kB
+SwapCached:            0 kB
+Active:          5123456 kB
+Inactive:        8123456 kB
+SwapTotal:       2097148 kB
+SwapFree:        1835004 kB
+Dirty:              1234 kB
+Shmem:             23456 kB
+SReclaimable:     512000 kB
+SUnreclaim:       123456 kB
+HugePages_Total:       0
+Hugepagesize:       2048 kB
+@@loadavg
+0.61 0.60 0.60 1/390 123470
+@@uptime
+350738.47 2788137.90
+@@netdev
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+     lo: 9000000 1000 0 0 0 0 0 0 9000000 1000 0 0 0 0 0 0
+   ens5: 5003000000 1000 0 0 0 0 0 0 1200600000 1000 0 0 0 0 0 0
+   eth1: 172000 1000 0 0 0 0 0 0 80000 1000 0 0 0 0 0 0
+docker0: 99000000 1000 0 0 0 0 0 0 99000000 1000 0 0 0 0 0 0
+veth1a2b3c4: 50000000 1000 0 0 0 0 0 0 50000000 1000 0 0 0 0 0 0
+br-1234abcd: 60000000 1000 0 0 0 0 0 0 60000000 1000 0 0 0 0 0 0
+@@df
+Filesystem     1024-blocks      Used Available Capacity Mounted on
+tmpfs              1631844      1500   1630344       1% /run
+/dev/nvme0n1p1    81106868  58395940  22694544      73% /
+tmpfs              8159204         0   8159204       0% /dev/shm
+tmpfs                 5120         0      5120       0% /run/lock
+/dev/nvme0n1p15     106832      6186    100646       6% /boot/efi
+/dev/loop0           65536     65536         0     100% /snap/core20/2318
+/dev/nvme1n1     515010816 102400000 386398112      21% /var/lib/my data
+tmpfs              1631840         4   1631836       1% /run/user/1000
+@@dfi
+Filesystem       Inodes   IUsed    IFree IUse% Mounted on
+tmpfs           2039801     812  2038989    1% /run
+/dev/nvme0n1p1  5160960 1023456  4137504   20% /
+tmpfs           2039801       1  2039800    1% /dev/shm
+/dev/nvme0n1p15       0       0        0     - /boot/efi
+/dev/loop0           12      12        0  100% /snap/core20/2318
+/dev/nvme1n1   32768000  120000 32648000    1% /var/lib/my data

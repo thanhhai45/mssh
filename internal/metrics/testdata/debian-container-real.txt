@@ -1,0 +1,86 @@
+Linux
+@@stat
+cpu  154991 0 348848 531184879 824 0 29604 0 0 0
+cpu0 25054 0 92583 66305747 439 0 16112 0 0 0
+cpu1 23286 0 62099 66338094 95 0 6345 0 0 0
+cpu2 22913 0 50989 66367776 81 0 3219 0 0 0
+cpu3 21829 0 45010 66388401 78 0 1802 0 0 0
+cpu4 21498 0 34524 66410645 45 0 1032 0 0 0
+cpu5 20600 0 35123 66413729 57 0 640 0 0 0
+cpu6 19808 0 28517 66423473 27 0 451 0 0 0
+cpu7 0 0 0 66537010 0 0 0 0 0 0
+intr 288675574 0 771100 265985853 0 0 0 742 0 0 0 0 20843809 0 3253 1 23418 13 10842 0 0 0 11801 0 1 953923 69708 1108 0 0 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ctxt 46160258
+btime 1795207007
+processes 614682
+procs_running 1
+procs_blocked 1
+softirq 13291958 0 2412935 379 1031511 11802 0 1838 7974808 0 1858685
+@@meminfo
+MemTotal:        2024664 kB
+MemFree:         1583700 kB
+MemAvailable:    1728488 kB
+Buffers:             108 kB
+Cached:           202848 kB
+SwapCached:            0 kB
+Active:           111920 kB
+Inactive:         175200 kB
+Active(anon):      14524 kB
+Inactive(anon):    91664 kB
+Active(file):      97396 kB
+Inactive(file):    83536 kB
+Unevictable:           0 kB
+Mlocked:               0 kB
+SwapTotal:       3073232 kB
+SwapFree:        3073232 kB
+Dirty:               216 kB
+Writeback:             0 kB
+AnonPages:         79776 kB
+Mapped:            83952 kB
+Shmem:             22216 kB
+KReclaimable:      51872 kB
+Slab:              94608 kB
+SReclaimable:      51872 kB
+SUnreclaim:        42736 kB
+KernelStack:        4432 kB
+PageTables:         3156 kB
+SecPageTables:         0 kB
+NFS_Unstable:          0 kB
+Bounce:                0 kB
+WritebackTmp:          0 kB
+CommitLimit:     4085564 kB
+Committed_AS:     968640 kB
+VmallocTotal:   135288315904 kB
+VmallocUsed:       14564 kB
+VmallocChunk:          0 kB
+Percpu:             2336 kB
+AnonHugePages:         0 kB
+ShmemHugePages:        0 kB
+ShmemPmdMapped:        0 kB
+FileHugePages:         0 kB
+FilePmdMapped:         0 kB
+Balloon:               0 kB
+GPUActive:             0 kB
+GPUReclaim:            0 kB
+@@loadavg
+0.00 0.00 0.00 2/268 10
+@@uptime
+665370.12 5311848.80
+@@netdev
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+@@df
+Filesystem     1024-blocks     Used Available Capacity Mounted on
+overlay           56033280 20801056  35232224      38% /
+tmpfs                65536        0     65536       0% /dev
+shm                1011712        0   1011712       0% /dev/shm
+/dev/vdb1         56033280 20801056  35232224      38% /etc/hosts
+tmpfs                    4        0         4       0% /proc/asound
+@@dfi
+Filesystem     Inodes IUsed  IFree IUse% Mounted on
+overlay             0     0      0     - /
+tmpfs          253083    15 253068    1% /dev
+shm            253083     1 253082    1% /dev/shm
+/dev/vdb1           0     0      0     - /etc/hosts
+tmpfs               1     1      0  100% /proc/asound

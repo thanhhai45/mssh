@@ -1,0 +1,32 @@
+Linux
+@@stat
+cpu  2255 34 2290 22625563 6290 127 456
+cpu0 1132 34 1441 11311718 3675 127 438
+cpu1 1123 0 849 11313845 2614 0 18
+intr 114930548 113199788 3 0 5 263 0 4
+ctxt 1990473
+btime 1062191376
+@@meminfo
+MemTotal:        1030384 kB
+MemFree:          120384 kB
+Buffers:           60000 kB
+Cached:           350000 kB
+SwapTotal:       2097144 kB
+SwapFree:        2097144 kB
+@@loadavg
+0.10 0.20 0.30 1/80 4321
+@@uptime
+86400.00 170000.00
+@@netdev
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo:12345678    1234    0    0    0     0          0         0 12345678    1234    0    0    0     0       0          0
+  eth0:8000000    6000    0    0    0     0          0         0  4000000    3000    0    0    0     0       0          0
+@@df
+Filesystem         1024-blocks      Used Available Capacity Mounted on
+/dev/sda1             20642428   8123456  11470396      42% /
+none                    515192         0    515192       0% /dev/shm
+@@dfi
+Filesystem            Inodes   IUsed   IFree IUse% Mounted on
+/dev/sda1            1310720  234567 1076153   18% /
+none                  128798       1  128797    1% /dev/shm
