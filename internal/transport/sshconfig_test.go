@@ -162,6 +162,7 @@ type fileServer struct {
 	root      string
 	logins    atomic.Int32
 	subsystem atomic.Int32
+	commands  execServer
 }
 
 func newFileServer(t *testing.T) *fileServer {
@@ -217,8 +218,18 @@ func (server *fileServer) serve(connection net.Conn, config *ssh.ServerConfig) {
 			continue
 		}
 		go func() {
+			killed := make(chan struct{})
+			defer close(killed)
 			for request := range channelRequests {
 				switch {
+				case request.Type == "exec":
+					var payload struct{ Command string }
+					if err := ssh.Unmarshal(request.Payload, &payload); err != nil {
+						_ = request.Reply(false, nil)
+						continue
+					}
+					_ = request.Reply(true, nil)
+					go server.commands.execute(channel, payload.Command, killed)
 				case request.Type == "shell":
 					_ = request.Reply(true, nil)
 					go echoUntilExit(channel)

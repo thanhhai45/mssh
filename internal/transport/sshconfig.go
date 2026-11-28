@@ -120,6 +120,7 @@ type sshConfigSession struct {
 	controlPath      string
 
 	files       sharedSFTP
+	commands    commandChannels
 	releaseOnce sync.Once
 }
 
@@ -187,6 +188,7 @@ func (session *sshConfigSession) Close() error {
 func (session *sshConfigSession) release() {
 	session.releaseOnce.Do(func() {
 		session.files.close()
+		session.commands.close()
 		if session.controlPath == "" {
 			return
 		}
