@@ -197,6 +197,18 @@ func (manager *Manager) SFTP(sessionID string) (*sftp.Client, error) {
 	return browser.SFTP()
 }
 
+func (manager *Manager) Runner(sessionID string) (transport.CommandRunner, error) {
+	session := manager.lookup(sessionID)
+	if session == nil {
+		return nil, fmt.Errorf("session %s is not open", sessionID)
+	}
+	runner, ok := session.(transport.CommandRunner)
+	if !ok {
+		return nil, transport.ErrNoCommands
+	}
+	return runner, nil
+}
+
 // Close ends one session. Closing something that is not open is not an error:
 // the caller wanted it gone, and it is.
 func (manager *Manager) Close(sessionID string) error {

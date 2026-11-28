@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"errors"
+	"io"
 	"strings"
 	"sync"
 	"testing"
@@ -295,5 +296,69 @@ func TestSFTPAsksTheSession(t *testing.T) {
 	}
 	if browser.calls != 2 {
 		t.Errorf("the session was asked %d times, want 2", browser.calls)
+	}
+}
+
+/* ---------------- commands ---------------- */
+
+type fakeRunner struct {
+	fakeSession
+}
+
+func (s *fakeRunner) Run(ctx context.Context, command string, stdin io.Reader) ([]byte, []byte, error) {
+	return []byte(command), nil, nil
+}
+
+func (s *fakeRunner) Stream(ctx context.Context, command string) (io.ReadCloser, error) {
+	return io.NopCloser(strings.NewReader(command)), nil
+}
+
+func TestRunnerOfASessionThatIsNotOpen(t *testing.T) {
+	manager := newTestManager(&fakeDialer{})
+
+	_, err := manager.Runner("missing")
+	if err == nil || !strings.Contains(err.Error(), "missing") {
+		t.Errorf("Runner(missing) = %v, want an error naming the session", err)
+	}
+}
+
+func TestRunnerOfASessionWithoutCommands(t *testing.T) {
+	manager := newTestManager(&fakeDialer{})
+	open(t, manager, "session1", "connect1")
+
+	if _, err := manager.Runner("session1"); !errors.Is(err, transport.ErrNoCommands) {
+		t.Errorf("Runner = %v, want ErrNoCommands", err)
+	}
+}
+
+func TestRunnerIsTheSessionItself(t *testing.T) {
+	manager := newTestManager(&fakeDialer{})
+	open(t, manager, "session1", "connect1")
+	session := &fakeRunner{}
+	manager.sessions["session1"].transport = session
+
+	runner, err := manager.Runner("session1")
+	if err != nil {
+		t.Fatalf("Runner: %v", err)
+	}
+	if runner != session {
+		t.Fatal("Runner returned something other than the session")
+	}
+	stdout, _, err := runner.Run(context.Background(), "uptime", nil)
+	if err != nil || string(stdout) != "uptime" {
+		t.Errorf("Run = %q, %v", stdout, err)
+	}
+}
+
+func TestRunnerOfAClosedSession(t *testing.T) {
+	manager := newTestManager(&fakeDialer{})
+	open(t, manager, "session1", "connect1")
+	manager.sessions["session1"].transport = &fakeRunner{}
+	if err := manager.Close("session1"); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	if _, err := manager.Runner("session1"); err == nil {
+		t.Error("Runner of a closed session returned no error")
 	}
 }
