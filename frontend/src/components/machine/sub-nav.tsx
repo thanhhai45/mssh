@@ -1,6 +1,6 @@
 import {Link} from '@tanstack/react-router'
 
-import {MACHINE_TABS, MACHINE_TAB_LABEL, type MachineTab} from '@/lib/machine-tabs'
+import {MACHINE_TAB_LABEL, VISIBLE_MACHINE_TABS, type MachineTab} from '@/lib/machine-tabs'
 import {cn} from '@/lib/utils'
 
 export type TabBadge = {
@@ -16,7 +16,7 @@ type SubNavProps = {
 export function SubNav({current, badges = {}}: SubNavProps) {
     return (
         <nav className="flex gap-0.5 rounded-lg bg-background p-[3px]" aria-label="Machine views">
-            {MACHINE_TABS.map((tab) => {
+            {VISIBLE_MACHINE_TABS.map((tab) => {
                 const badge = badges[tab]
                 const active = tab === current
                 return (

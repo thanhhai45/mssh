@@ -1,9 +1,13 @@
-import {useEffect, useState} from 'react'
-import {useParams} from '@tanstack/react-router'
+import {useEffect, useState, type CSSProperties} from 'react'
+import {useParams, useSearch} from '@tanstack/react-router'
 import {Eraser, FolderOpen, Plug, PlugZap, Plus, Search, X} from 'lucide-react'
 
 import {FilesDrawer} from '@/components/files-drawer'
 import {HostKeyDialog} from '@/components/host-key-dialog'
+import {MachineHeader} from '@/components/machine/machine-header'
+import {MetricsBar} from '@/components/machine/metrics-bar'
+import {SubNav} from '@/components/machine/sub-nav'
+import {TabPlaceholder} from '@/components/machine/tab-placeholder'
 import {PasswordDialog} from '@/components/password-dialog'
 import {TerminalFindBar} from '@/components/terminal-find-bar'
 import {XtermView} from '@/components/xterm-view'
@@ -11,17 +15,13 @@ import {Badge} from '@/components/ui/badge'
 import {Button} from '@/components/ui/button'
 import {
     api,
-    describeConnection,
     errorMessage,
     hostKeyQuestionOf,
-    kindMeta,
     needsPassword,
     sessionDotClass,
     type HostKeyPrompt,
-    type SessionState,
 } from '@/lib/api'
-import {accentTextClass} from '@/lib/colors'
-import {KindIcon} from '@/components/kind-icon'
+import {accentValue} from '@/lib/colors'
 import {useSessionStatus} from '@/lib/session-status-store'
 import {isShortcut, label} from '@/lib/shortcuts'
 import {useTabs} from '@/lib/tabs-store'
@@ -37,15 +37,9 @@ import {
 import {cn} from '@/lib/utils'
 import {useWorkspaces} from '@/lib/workspaces-store'
 
-const STATE_LABEL: Record<SessionState, string> = {
-    connecting: 'Connecting…',
-    connected: 'Connected',
-    disconnected: 'Disconnected',
-    error: 'Error',
-}
-
 export function ServerTerminalPage() {
     const {workspaceId, serverId} = useParams({strict: false})
+    const {tab = 'terminal'} = useSearch({strict: false})
     const {workspaces, connections, loading} = useWorkspaces()
     const {stateOf, statuses} = useSessionStatus()
     const {tabsFor, activeTabOf, focusTab, openTab, closeTab, setSession} = useTabs()
@@ -214,10 +208,10 @@ export function ServerTerminalPage() {
     }
 
     if (loading) {
-        return <p className="text-sm text-muted-foreground">Loading…</p>
+        return <p className="p-4 text-sm text-muted-foreground">Loading…</p>
     }
     if (!workspace || !connection) {
-        return <p className="text-sm text-muted-foreground">Connection not found.</p>
+        return <p className="p-4 text-sm text-muted-foreground">Connection not found.</p>
     }
 
     // One notice, two sources: the connect call and the status event. They used
@@ -235,76 +229,31 @@ export function ServerTerminalPage() {
         ? transfersOf(activeTab.sessionId).filter((transfer) => transfer.state === 'running').length
         : 0
 
+    const accent = accentValue(workspace.color)
+    const accentStyle = {'--primary': accent, '--primary-foreground': '#101823', '--ring': accent} as CSSProperties
+
     return (
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto duration-300 animate-in fade-in">
-            <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4">
-                <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                        <span
-                            className={cn(
-                                'size-2 shrink-0 rounded-full transition-colors duration-200',
-                                sessionDotClass(state),
-                            )}
-                        />
-                        <h1 className={cn('truncate text-2xl font-semibold tracking-tight', accentTextClass(workspace.color))}>
-                            {connection.name}
-                        </h1>
-                        <Badge variant="secondary" className="shrink-0 gap-1">
-                            <KindIcon kind={connection.kind} className="size-3"/>
-                            {kindMeta(connection.kind).label}
-                        </Badge>
-                    </div>
-                    <p className="truncate text-sm text-muted-foreground">
-                        {describeConnection(connection)}
-                        {state ? ` · ${STATE_LABEL[state]}` : ''}
-                    </p>
-                </div>
-                {/* One child, not three: the parent uses justify-between, which
-                    spaces its direct children apart. */}
-                <div className="flex items-center gap-2">
-                    <Button
-                        variant="ghost"
-                        onClick={() => setBrowsing(true)}
-                        title={`Files (${label('files')})`}
-                    >
-                        <FolderOpen/>
-                        Files
-                        {running > 0 && (
-                            <Badge variant="secondary" className="h-4 min-w-4 px-1 tabular-nums">{running}</Badge>
-                        )}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto duration-300 animate-in fade-in" style={accentStyle}>
+            <MachineHeader
+                connection={connection}
+                state={state}
+                actions={isConnected ? (
+                    <Button size="sm" variant="outline" onClick={disconnect} disabled={busy}>
+                        <PlugZap/>
+                        {busy ? 'Disconnecting…' : 'Disconnect'}
                     </Button>
-                    <Button
-                        variant="ghost"
-                        onClick={() => setFinding(true)}
-                        title={`Find in terminal (${label('find')})`}
-                    >
-                        <Search/>
-                        Find
+                ) : (
+                    <Button size="sm" onClick={() => connect('')} disabled={busy || isConnecting}>
+                        <Plug/>
+                        {busy || isConnecting ? 'Connecting…' : 'Connect'}
                     </Button>
-                    <Button
-                        variant="ghost"
-                        onClick={() => activeTab && clearTerminal(activeTab.id)}
-                        title={`Clear the terminal (${label('clear')})`}
-                    >
-                        <Eraser/>
-                        Clear
-                    </Button>
-                    {isConnected ? (
-                        <Button variant="outline" onClick={disconnect} disabled={busy}>
-                            <PlugZap/>
-                            {busy ? 'Disconnecting…' : 'Disconnect'}
-                        </Button>
-                    ) : (
-                        <Button onClick={() => connect('')} disabled={busy || isConnecting}>
-                            <Plug/>
-                            {busy || isConnecting ? 'Connecting…' : 'Connect'}
-                        </Button>
-                    )}
-                </div>
-            </div>
+                )}
+            >
+                <SubNav current={tab}/>
+            </MachineHeader>
 
             {showNotice && (
-                <div className="mx-4 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+                <div className="mx-4 mt-4 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
                     {/* pre-wrap because explainHandshakeFailure answers in
                         paragraphs, and without it they run into one block. */}
                     <p className="min-w-0 flex-1 whitespace-pre-wrap">{notice}</p>
@@ -322,72 +271,99 @@ export function ServerTerminalPage() {
                 </div>
             )}
 
-            {finding && activeTab && (
-                <TerminalFindBar
-                    tabId={activeTab.id}
-                    onClose={() => {
-                        setFinding(false)
-                        // Without this the keyboard is left on an input that no
-                        // longer exists, and typing goes nowhere.
-                        focusTerminal(activeTab.id)
-                    }}
-                />
+            {tab === 'terminal' ? (
+                <div className="flex min-h-0 flex-1 flex-col">
+                    <div className="flex shrink-0 items-center gap-1 border-b px-4 py-1">
+                        <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+                            {tabs.map((terminalTab, index) => {
+                                const tabState = terminalTab.sessionId ? stateOf(terminalTab.sessionId) : undefined
+                                return (
+                                    <button
+                                        key={terminalTab.id}
+                                        type="button"
+                                        onClick={() => focusTab(connection.id, terminalTab.id)}
+                                        className={cn(
+                                            'group flex h-8 shrink-0 items-center gap-2 rounded-md px-2.5 text-sm',
+                                            terminalTab.id === activeTab?.id
+                                                ? 'bg-secondary text-secondary-foreground'
+                                                : 'text-muted-foreground hover:text-foreground',
+                                        )}
+                                    >
+                                        <span className={cn('size-1.5 rounded-full', sessionDotClass(tabState))}/>
+                                        <span>Terminal {index + 1}</span>
+                                        {/* The last tab has no close button: closing it would
+                                            only make the effect above open an empty one
+                                            straight back. A span, not a button — a button
+                                            inside a button is invalid HTML. */}
+                                        {tabs.length > 1 && (
+                                            <span
+                                                role="button"
+                                                tabIndex={-1}
+                                                onClick={(event) => {
+                                                    event.stopPropagation()
+                                                    closeTab(terminalTab.id)
+                                                }}
+                                                className="rounded p-0.5 opacity-0 hover:bg-background group-hover:opacity-100"
+                                            >
+                                                <X className="size-3"/>
+                                            </span>
+                                        )}
+                                    </button>
+                                )
+                            })}
+                            <button
+                                type="button"
+                                onClick={() => openTab(connection.id)}
+                                className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                                title={`New terminal (${label('newTab')})`}
+                            >
+                                <Plus className="size-4"/>
+                            </button>
+                        </div>
+
+                        <div className="ml-auto flex shrink-0 items-center gap-0.5">
+                            <Button size="sm" variant="ghost" onClick={() => setFinding(true)} title={`Find in terminal (${label('find')})`}>
+                                <Search/>
+                                Find
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => activeTab && clearTerminal(activeTab.id)} title={`Clear the terminal (${label('clear')})`}>
+                                <Eraser/>
+                                Clear
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => setBrowsing(true)} title={`Files (${label('files')})`}>
+                                <FolderOpen/>
+                                Files
+                                {running > 0 && (
+                                    <Badge variant="secondary" className="h-5 min-w-5 px-1 tabular-nums">{running}</Badge>
+                                )}
+                            </Button>
+                        </div>
+                    </div>
+
+                    {finding && activeTab && (
+                        <TerminalFindBar
+                            tabId={activeTab.id}
+                            onClose={() => {
+                                setFinding(false)
+                                // Without this the keyboard is left on an input that no
+                                // longer exists, and typing goes nowhere.
+                                focusTerminal(activeTab.id)
+                            }}
+                        />
+                    )}
+
+                    <div className="m-4 min-h-40 flex-1 overflow-hidden rounded-lg border bg-[var(--terminal-background)] p-3">
+                        {/* Only the active tab is mounted. Switching detaches one
+                            terminal and attaches another; both stay alive in the module,
+                            so each tab keeps its own scrollback. */}
+                        {activeTab && <XtermView key={activeTab.id} tabId={activeTab.id}/>}
+                    </div>
+                </div>
+            ) : (
+                <TabPlaceholder tab={tab}/>
             )}
 
-            <div className="flex items-center gap-1 overflow-x-auto border-b px-4 pb-1">
-                {tabs.map((tab, index) => {
-                    const tabState = tab.sessionId ? stateOf(tab.sessionId) : undefined
-                    return (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => focusTab(connection.id, tab.id)}
-                            className={cn(
-                                'group flex shrink-0 items-center gap-2 rounded-t-md px-3 py-1.5 text-sm',
-                                tab.id === activeTab?.id
-                                    ? 'bg-accent text-accent-foreground'
-                                    : 'text-muted-foreground hover:bg-accent/50',
-                            )}
-                        >
-                            <span className={cn('size-1.5 rounded-full', sessionDotClass(tabState))}/>
-                            <span>Terminal {index + 1}</span>
-                            {/* The last tab has no close button: closing it would
-                                only make the effect above open an empty one
-                                straight back. A span, not a button — a button
-                                inside a button is invalid HTML. */}
-                            {tabs.length > 1 && (
-                                <span
-                                    role="button"
-                                    tabIndex={-1}
-                                    onClick={(event) => {
-                                        event.stopPropagation()
-                                        closeTab(tab.id)
-                                    }}
-                                    className="rounded p-0.5 opacity-0 hover:bg-background group-hover:opacity-100"
-                                >
-                                    <X className="size-3"/>
-                                </span>
-                            )}
-                        </button>
-                    )
-                })}
-
-                <button
-                    type="button"
-                    onClick={() => openTab(connection.id)}
-                    className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent"
-                    title={`New terminal (${label('newTab')})`}
-                >
-                    <Plus className="size-4"/>
-                </button>
-            </div>
-
-            <div className="mx-4 mb-4 min-h-40 flex-1 overflow-hidden rounded-lg border bg-[var(--terminal-background)] p-3">
-                {/* Only the active tab is mounted. Switching detaches one
-                    terminal and attaches another; both stay alive in the module,
-                    so each tab keeps its own scrollback. */}
-                {activeTab && <XtermView key={activeTab.id} tabId={activeTab.id}/>}
-            </div>
+            <MetricsBar/>
 
             <FilesDrawer
                 open={browsing}

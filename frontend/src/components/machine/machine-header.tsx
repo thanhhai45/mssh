@@ -13,20 +13,22 @@ type MachineHeaderProps = {
 
 export function MachineHeader({connection, state, children, actions}: MachineHeaderProps) {
     return (
-        <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-3 border-b py-2 pr-2.5 pl-4">
+        <div className="flex shrink-0 flex-col gap-2 border-b px-4 py-3">
             <div className="flex min-w-0 items-center gap-2">
                 <span className={cn('size-[7px] shrink-0 rounded-full', sessionDotClass(state))}/>
                 <span className="truncate font-medium text-foreground">{connection.name}</span>
                 <span className="truncate font-mono text-xs text-muted-foreground">
                     {describeConnection(connection)}
                 </span>
-                <span className="hidden shrink-0 items-center gap-1 text-xs text-muted-foreground lg:flex">
+                <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
                     <KindIcon kind={connection.kind} className="size-3.5"/>
                     {kindMeta(connection.kind).label}
                 </span>
             </div>
-            {children}
-            <div className="ml-auto flex items-center gap-2">{actions}</div>
+            <div className="flex min-w-0 items-center gap-3">
+                <div className="min-w-0 overflow-x-auto">{children}</div>
+                <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>
+            </div>
         </div>
     )
 }

@@ -11,8 +11,12 @@ export const MACHINE_TAB_LABEL: Record<MachineTab, string> = {
     setup: 'Setup',
 }
 
+const HIDDEN_MACHINE_TABS: readonly MachineTab[] = ['docker', 'setup']
+
+export const VISIBLE_MACHINE_TABS = MACHINE_TABS.filter((tab) => !HIDDEN_MACHINE_TABS.includes(tab))
+
 export function isMachineTab(value: unknown): value is MachineTab {
-    return typeof value === 'string' && (MACHINE_TABS as readonly string[]).includes(value)
+    return typeof value === 'string' && (VISIBLE_MACHINE_TABS as readonly string[]).includes(value)
 }
 
 export type MachineSearch = {
