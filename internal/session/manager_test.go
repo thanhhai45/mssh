@@ -362,3 +362,47 @@ func TestRunnerOfAClosedSession(t *testing.T) {
 		t.Error("Runner of a closed session returned no error")
 	}
 }
+
+func TestRunnerForAMachineWithoutSessions(t *testing.T) {
+	manager := newTestManager(&fakeDialer{})
+	open(t, manager, "session1", "other")
+
+	_, err := manager.RunnerFor("machine")
+	if err == nil || errors.Is(err, transport.ErrNoCommands) || !strings.Contains(err.Error(), "machine") {
+		t.Errorf("RunnerFor = %v, want an error naming the connection", err)
+	}
+}
+
+func TestRunnerForAMachineThatCannotRunCommands(t *testing.T) {
+	manager := newTestManager(&fakeDialer{})
+	open(t, manager, "session1", "machine")
+
+	if _, err := manager.RunnerFor("machine"); !errors.Is(err, transport.ErrNoCommands) {
+		t.Errorf("RunnerFor = %v, want ErrNoCommands", err)
+	}
+}
+
+func TestRunnerForPicksAnyOpenTerminalOfTheMachine(t *testing.T) {
+	manager := newTestManager(&fakeDialer{})
+	open(t, manager, "session1", "machine")
+	open(t, manager, "session2", "machine")
+	open(t, manager, "session3", "other")
+	second := &fakeRunner{}
+	manager.sessions["session2"].transport = second
+	manager.sessions["session3"].transport = &fakeRunner{}
+
+	runner, err := manager.RunnerFor("machine")
+	if err != nil {
+		t.Fatalf("RunnerFor: %v", err)
+	}
+	if runner != second {
+		t.Fatal("RunnerFor returned a session of another machine")
+	}
+
+	if err := manager.Close("session2"); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if _, err := manager.RunnerFor("machine"); !errors.Is(err, transport.ErrNoCommands) {
+		t.Errorf("after closing the runner, RunnerFor = %v, want ErrNoCommands", err)
+	}
+}

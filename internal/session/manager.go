@@ -209,6 +209,26 @@ func (manager *Manager) Runner(sessionID string) (transport.CommandRunner, error
 	return runner, nil
 }
 
+func (manager *Manager) RunnerFor(connectionID string) (transport.CommandRunner, error) {
+	manager.mutex.RLock()
+	defer manager.mutex.RUnlock()
+
+	open := false
+	for _, live := range manager.sessions {
+		if live.connectionID != connectionID || live.transport == nil {
+			continue
+		}
+		open = true
+		if runner, ok := live.transport.(transport.CommandRunner); ok {
+			return runner, nil
+		}
+	}
+	if open {
+		return nil, transport.ErrNoCommands
+	}
+	return nil, fmt.Errorf("connection %s has no open session", connectionID)
+}
+
 // Close ends one session. Closing something that is not open is not an error:
 // the caller wanted it gone, and it is.
 func (manager *Manager) Close(sessionID string) error {

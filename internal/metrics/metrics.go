@@ -377,8 +377,8 @@ func parseDisks(sizes []string, inodes []string) []Disk {
 
 		counts := inodesByMount[row.mount]
 		disks = append(disks, Disk{
-			Mount:          row.mount,
-			Filesystem:     row.filesystem,
+			Mount:          strings.Clone(row.mount),
+			Filesystem:     strings.Clone(row.filesystem),
 			TotalBytes:     row.numbers[0] * 1024,
 			UsedBytes:      row.numbers[1] * 1024,
 			AvailableBytes: row.numbers[2] * 1024,
