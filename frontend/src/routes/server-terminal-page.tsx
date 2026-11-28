@@ -236,8 +236,8 @@ export function ServerTerminalPage() {
         : 0
 
     return (
-        <div className="flex flex-1 flex-col gap-4 duration-300 animate-in fade-in">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto duration-300 animate-in fade-in">
+            <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4">
                 <div className="min-w-0">
                     <div className="flex items-center gap-2">
                         <span
@@ -304,7 +304,7 @@ export function ServerTerminalPage() {
             </div>
 
             {showNotice && (
-                <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+                <div className="mx-4 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
                     {/* pre-wrap because explainHandshakeFailure answers in
                         paragraphs, and without it they run into one block. */}
                     <p className="min-w-0 flex-1 whitespace-pre-wrap">{notice}</p>
@@ -334,7 +334,7 @@ export function ServerTerminalPage() {
                 />
             )}
 
-            <div className="flex items-center gap-1 overflow-x-auto border-b pb-1">
+            <div className="flex items-center gap-1 overflow-x-auto border-b px-4 pb-1">
                 {tabs.map((tab, index) => {
                     const tabState = tab.sessionId ? stateOf(tab.sessionId) : undefined
                     return (
@@ -382,7 +382,7 @@ export function ServerTerminalPage() {
                 </button>
             </div>
 
-            <div className="h-[75vh] min-h-[360px] overflow-hidden rounded-lg border bg-[var(--terminal-background)] p-3">
+            <div className="mx-4 mb-4 min-h-40 flex-1 overflow-hidden rounded-lg border bg-[var(--terminal-background)] p-3">
                 {/* Only the active tab is mounted. Switching detaches one
                     terminal and attaches another; both stay alive in the module,
                     so each tab keeps its own scrollback. */}

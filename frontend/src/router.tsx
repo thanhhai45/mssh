@@ -1,5 +1,6 @@
 import {createRootRoute, createRoute, createRouter} from '@tanstack/react-router'
 
+import {parseMachineSearch} from '@/lib/machine-tabs'
 import {HistoryPage} from '@/routes/history-page'
 import {RootLayout} from '@/routes/root-layout'
 import {ServerTerminalPage} from '@/routes/server-terminal-page'
@@ -20,6 +21,8 @@ const serverTerminalRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/workspaces/$workspaceId/servers/$serverId',
     component: ServerTerminalPage,
+    validateSearch: parseMachineSearch,
+    staticData: {fullBleed: true},
 })
 
 const themesRoute = createRoute({
@@ -41,5 +44,8 @@ export const router = createRouter({routeTree})
 declare module '@tanstack/react-router' {
     interface Register {
         router: typeof router
+    }
+    interface StaticDataRouteOption {
+        fullBleed?: boolean
     }
 }

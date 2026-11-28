@@ -194,7 +194,7 @@ function Browser({sessionId, initialPath, remember}: {
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex items-center gap-1 border-b p-2">
+            <div className="flex items-center gap-1 border-b p-3">
                 <Button
                     variant="ghost"
                     size="icon-sm"
