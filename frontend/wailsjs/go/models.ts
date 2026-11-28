@@ -278,6 +278,139 @@ export namespace metrics {
 
 }
 
+export namespace probe {
+	
+	export class Runtime {
+	    name: string;
+	    version: string;
+	    path: string;
+	    manager: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Runtime(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.version = source["version"];
+	        this.path = source["path"];
+	        this.manager = source["manager"];
+	    }
+	}
+	export class Machine {
+	    os: string;
+	    osId: string;
+	    osVersion: string;
+	    kernel: string;
+	    architecture: string;
+	    hostname: string;
+	    cores: number;
+	    cpuModel: string;
+	    rebootRequired: boolean;
+	    instanceType: string;
+	    runtimes: Runtime[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Machine(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.os = source["os"];
+	        this.osId = source["osId"];
+	        this.osVersion = source["osVersion"];
+	        this.kernel = source["kernel"];
+	        this.architecture = source["architecture"];
+	        this.hostname = source["hostname"];
+	        this.cores = source["cores"];
+	        this.cpuModel = source["cpuModel"];
+	        this.rebootRequired = source["rebootRequired"];
+	        this.instanceType = source["instanceType"];
+	        this.runtimes = this.convertValues(source["runtimes"], Runtime);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Updates {
+	    manager: string;
+	    count: number;
+	    security?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Updates(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.manager = source["manager"];
+	        this.count = source["count"];
+	        this.security = source["security"];
+	    }
+	}
+	export class Report {
+	    connectionId: string;
+	    state: string;
+	    message: string;
+	    machine?: Machine;
+	    updates?: Updates;
+	    checkingUpdates: boolean;
+	    // Go type: time
+	    probedAt: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new Report(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.connectionId = source["connectionId"];
+	        this.state = source["state"];
+	        this.message = source["message"];
+	        this.machine = this.convertValues(source["machine"], Machine);
+	        this.updates = this.convertValues(source["updates"], Updates);
+	        this.checkingUpdates = source["checkingUpdates"];
+	        this.probedAt = this.convertValues(source["probedAt"], null);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+
+}
+
 export namespace session {
 	
 	export class Info {

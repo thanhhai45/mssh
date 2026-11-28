@@ -1,0 +1,25 @@
+Linux
+@@os
+NAME="Debian GNU/Linux"
+VERSION_ID="12"
+ID=debian
+@@kernel
+6.1.0-26-cloud-arm64
+@@architecture
+aarch64
+@@hostname
+build-arm
+@@cores
+2
+@@cpu
+Model name:                           Neoverse-N1
+@@reboot
+@@instance
+garbage <html>
+@@runtime ruby
+@@runtime node
+/home/ci/.volta/bin/node
+v22.9.0
+@@runtime python
+/home/ci/.pyenv/shims/python3
+Python 3.11.10

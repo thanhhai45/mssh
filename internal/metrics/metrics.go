@@ -91,7 +91,7 @@ func (sample Sample) Root() (Disk, bool) {
 }
 
 func Parse(previous *Snapshot, output []byte, at time.Time) (Sample, Snapshot, error) {
-	system, sections := split(output)
+	system, sections := remote.Sections(output)
 	if system != "Linux" {
 		return Sample{}, Snapshot{}, ErrNotLinux
 	}
@@ -135,31 +135,6 @@ func Parse(previous *Snapshot, output []byte, at time.Time) (Sample, Snapshot, e
 
 	sample.Disks = parseDisks(sections["df"], sections["dfi"])
 	return sample, current, nil
-}
-
-func split(output []byte) (string, map[string][]string) {
-	sections := make(map[string][]string)
-	system := ""
-	name := ""
-	inSection := false
-	for _, line := range strings.Split(string(output), "\n") {
-		line = strings.TrimRight(line, "\r")
-		if marker, isMarker := strings.CutPrefix(line, "@@"); isMarker {
-			name = strings.TrimSpace(marker)
-			inSection = true
-			continue
-		}
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
-			continue
-		}
-		if !inSection {
-			system = trimmed
-			continue
-		}
-		sections[name] = append(sections[name], line)
-	}
-	return system, sections
 }
 
 func parseStat(lines []string) (cpuTimes, []cpuTimes, bool) {

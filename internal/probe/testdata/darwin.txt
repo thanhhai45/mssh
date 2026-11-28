@@ -1,0 +1,6 @@
+Darwin
+@@os
+@@kernel
+24.1.0
+@@cores
+@@cpu

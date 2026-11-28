@@ -67,3 +67,24 @@ func TestIsSudoPasswordRequired(t *testing.T) {
 		}
 	}
 }
+
+func TestSections(t *testing.T) {
+	output := []byte("Welcome back\r\nLinux\n@@os\nNAME=Ubuntu\n\n@@runtime ruby\n/usr/bin/ruby\nruby 3.2.3\n@@empty\n")
+
+	system, sections := Sections(output)
+	if system != "Linux" {
+		t.Errorf("system %q, want the last line before the first marker", system)
+	}
+	if got := sections["os"]; len(got) != 1 || got[0] != "NAME=Ubuntu" {
+		t.Errorf("os %q", got)
+	}
+	if got := sections["runtime ruby"]; len(got) != 2 || got[1] != "ruby 3.2.3" {
+		t.Errorf("runtime ruby %q", got)
+	}
+	if got, found := sections["empty"]; found || got != nil {
+		t.Errorf("empty section %q, found %v", got, found)
+	}
+	if system, sections := Sections(nil); system != "" || len(sections) != 0 {
+		t.Errorf("nothing gave %q, %v", system, sections)
+	}
+}

@@ -34,3 +34,28 @@ func IsSudoPasswordRequired(stderr []byte) bool {
 	return bytes.Contains(lowered, []byte("a password is required")) ||
 		bytes.Contains(lowered, []byte("a terminal is required"))
 }
+
+func Sections(output []byte) (string, map[string][]string) {
+	sections := make(map[string][]string)
+	system := ""
+	name := ""
+	inSection := false
+	for _, line := range strings.Split(string(output), "\n") {
+		line = strings.TrimRight(line, "\r")
+		if marker, isMarker := strings.CutPrefix(line, "@@"); isMarker {
+			name = strings.TrimSpace(marker)
+			inSection = true
+			continue
+		}
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		if !inSection {
+			system = trimmed
+			continue
+		}
+		sections[name] = append(sections[name], line)
+	}
+	return system, sections
+}

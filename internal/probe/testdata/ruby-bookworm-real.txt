@@ -1,0 +1,38 @@
+Linux
+@@os
+PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
+NAME="Debian GNU/Linux"
+VERSION_ID="12"
+VERSION="12 (bookworm)"
+VERSION_CODENAME=bookworm
+ID=debian
+HOME_URL="https://www.debian.org/"
+SUPPORT_URL="https://www.debian.org/support"
+BUG_REPORT_URL="https://bugs.debian.org/"
+@@kernel
+7.2.12-orbstack-00394-gbecdd6130068
+@@architecture
+aarch64
+@@hostname
+cb4d75960f57
+@@cores
+8
+@@cpu
+Model name:                              -
+@@reboot
+@@instance
+@@runtime ruby
+/usr/local/bin/ruby
+ruby 3.4.12 (2026-10-23 revision 366f5fdc00) +PRISM [aarch64-linux]
+@@runtime node
+@@runtime python
+/usr/bin/python3
+Python 3.11.2
+@@runtime php
+@@runtime go
+@@runtime java
+@@runtime nginx
+@@runtime docker
+@@runtime postgres
+@@runtime mysql
+@@runtime redis

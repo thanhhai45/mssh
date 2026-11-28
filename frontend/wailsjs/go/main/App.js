@@ -122,6 +122,10 @@ export function PreviewAWSFromShell() {
   return window['go']['main']['App']['PreviewAWSFromShell']();
 }
 
+export function ProbeOf(arg1) {
+  return window['go']['main']['App']['ProbeOf'](arg1);
+}
+
 export function ReorderWorkspaces(arg1) {
   return window['go']['main']['App']['ReorderWorkspaces'](arg1);
 }

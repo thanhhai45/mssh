@@ -5,6 +5,7 @@ import {files} from '../models';
 import {transport} from '../models';
 import {main} from '../models';
 import {session} from '../models';
+import {probe} from '../models';
 
 export function CancelTransfer(arg1:string):Promise<void>;
 
@@ -65,6 +66,8 @@ export function OpenSessions():Promise<Array<session.Info>>;
 export function ParseSSHCommand(arg1:string):Promise<store.ParsedSSHCommand>;
 
 export function PreviewAWSFromShell():Promise<transport.AWSShellPreview>;
+
+export function ProbeOf(arg1:string):Promise<probe.Report>;
 
 export function ReorderWorkspaces(arg1:Array<string>):Promise<void>;
 

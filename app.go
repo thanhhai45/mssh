@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"mssh/internal/files"
 	"mssh/internal/metrics"
+	"mssh/internal/probe"
 	"mssh/internal/secrets"
 	"mssh/internal/session"
 	"mssh/internal/store"
@@ -41,6 +42,7 @@ type App struct {
 	transfers *files.Transfers
 
 	metrics *metrics.Collector
+	probes  *probe.Prober
 }
 
 type MachineMetrics struct {
@@ -58,6 +60,7 @@ func NewApp(dataStore *store.Store, vault secrets.Vault, sessions *session.Manag
 	}
 	app.transfers = files.NewTransfers(app.emitTransfer)
 	app.metrics = metrics.NewCollector(sessions.RunnerFor, app.emitMetrics)
+	app.probes = probe.NewProber(sessions.RunnerFor, app.emitProbe)
 	return app
 }
 
@@ -76,6 +79,7 @@ func (app *App) startup(startupContext context.Context) {
 func (app *App) shutdown(shutdownContext context.Context) {
 	// Transfers first: removing a partial upload needs its session still open.
 	app.metrics.StopAll()
+	app.probes.StopAll()
 	app.transfers.CancelAll()
 	app.sessions.CloseAll()
 }
@@ -111,6 +115,7 @@ func (app *App) DeleteWorkspace(id string) error {
 		// Every tab of every machine in here is about to point at nothing.
 		app.stopTransfersOfConnection(c.ID)
 		app.sessions.CloseConnection(c.ID)
+		app.probes.Forget(c.ID)
 	}
 	return nil
 }
@@ -138,7 +143,11 @@ func (app *App) CreateConnection(workspaceID string, input store.ConnectionInput
 
 // UpdateConnection overwrites the editable fields of a connection.
 func (app *App) UpdateConnection(id string, input store.ConnectionInput) (store.Connection, error) {
-	return app.store.UpdateConnection(id, input)
+	updated, err := app.store.UpdateConnection(id, input)
+	if err == nil {
+		app.probes.Forget(id)
+	}
+	return updated, err
 }
 
 // DeleteConnection removes one connection.
@@ -150,6 +159,7 @@ func (app *App) DeleteConnection(id string) error {
 	// with nothing in the UI able to reach it.
 	app.stopTransfersOfConnection(id)
 	app.sessions.CloseConnection(id)
+	app.probes.Forget(id)
 	return nil
 }
 
@@ -470,6 +480,7 @@ func (app *App) ConnectSession(
 
 	app.emitSessionStatus(sessionID, connectionID, "connected", "")
 	app.metrics.Start(connectionID)
+	app.probes.Probe(connectionID)
 	return sessionID, nil
 }
 
@@ -704,4 +715,16 @@ func (app *App) MetricsOf(connectionID string) MachineMetrics {
 
 func (app *App) emitMetrics(update metrics.Update) {
 	runtime.EventsEmit(app.appContext, "metrics:"+update.ConnectionID, update)
+}
+
+func (app *App) ProbeOf(connectionID string) *probe.Report {
+	report, found := app.probes.Report(connectionID)
+	if !found {
+		return nil
+	}
+	return &report
+}
+
+func (app *App) emitProbe(report probe.Report) {
+	runtime.EventsEmit(app.appContext, "probe:"+report.ConnectionID, report)
 }
