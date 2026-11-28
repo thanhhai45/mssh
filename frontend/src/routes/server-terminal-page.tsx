@@ -22,6 +22,7 @@ import {
     type HostKeyPrompt,
 } from '@/lib/api'
 import {accentValue} from '@/lib/colors'
+import {useMetrics} from '@/lib/metrics-store'
 import {useSessionStatus} from '@/lib/session-status-store'
 import {isShortcut, label} from '@/lib/shortcuts'
 import {useTabs} from '@/lib/tabs-store'
@@ -77,10 +78,12 @@ export function ServerTerminalPage() {
     const state = activeTab?.sessionId ? stateOf(activeTab.sessionId) : undefined
     const isConnected = state === 'connected'
     const isConnecting = state === 'connecting'
+    const machineConnected = tabs.some((terminalTab) => terminalTab.sessionId && stateOf(terminalTab.sessionId) === 'connected')
 
     // Visiting a machine gives it a terminal, the way it always has. The tab is
     // a side effect of navigating here, which is why it belongs in an effect.
     const connectionId = connection?.id
+    const metrics = useMetrics(connectionId)
     const tabCount = tabs.length
     useEffect(() => {
         if (!connectionId || tabCount > 0) return
@@ -363,7 +366,7 @@ export function ServerTerminalPage() {
                 <TabPlaceholder tab={tab}/>
             )}
 
-            <MetricsBar/>
+            <MetricsBar metrics={metrics} connected={machineConnected} kind={connection.kind}/>
 
             <FilesDrawer
                 open={browsing}

@@ -3,6 +3,7 @@
 import {store} from '../models';
 import {files} from '../models';
 import {transport} from '../models';
+import {main} from '../models';
 import {session} from '../models';
 
 export function CancelTransfer(arg1:string):Promise<void>;
@@ -54,6 +55,8 @@ export function ListSessionLog(arg1:store.SessionLogFilter):Promise<Array<store.
 export function ListTransfers():Promise<Array<files.Transfer>>;
 
 export function ListWorkspaces():Promise<Array<store.Workspace>>;
+
+export function MetricsOf(arg1:string):Promise<main.MachineMetrics>;
 
 export function MoveConnection(arg1:string,arg2:string):Promise<void>;
 

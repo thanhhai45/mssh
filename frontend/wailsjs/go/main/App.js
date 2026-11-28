@@ -102,6 +102,10 @@ export function ListWorkspaces() {
   return window['go']['main']['App']['ListWorkspaces']();
 }
 
+export function MetricsOf(arg1) {
+  return window['go']['main']['App']['MetricsOf'](arg1);
+}
+
 export function MoveConnection(arg1, arg2) {
   return window['go']['main']['App']['MoveConnection'](arg1, arg2);
 }

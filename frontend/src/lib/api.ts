@@ -1,6 +1,6 @@
 import * as App from '../../wailsjs/go/main/App';
 import {EventsOn} from '../../wailsjs/runtime/runtime';
-import type {files, session, store, transport} from '../../wailsjs/go/models';
+import type {files, metrics, session, store, transport} from '../../wailsjs/go/models';
 import {asSessionId, type SessionId} from './ids';
 
 /* ---------------- Types ---------------- */
@@ -24,6 +24,23 @@ export type Transfer = Omit<files.Transfer, 'sessionId' | 'direction' | 'state'>
   direction: 'download' | 'upload';
   state: TransferState;
 };
+export type MetricsState = 'live' | 'stale' | 'unsupported' | 'no-commands' | 'stopped';
+export type MetricsPoint = metrics.Point;
+export type MetricsDisk = metrics.Disk;
+export type MetricsSample = Omit<metrics.Sample, 'at' | 'load' | 'corePercents' | 'disks' | 'convertValues'> & {
+  at: string;
+  load: [number, number, number];
+  corePercents: number[] | null;
+  disks: MetricsDisk[] | null;
+};
+export type MetricsUpdate = {
+  connectionId: string;
+  state: MetricsState;
+  message: string;
+  sample: MetricsSample | null;
+  point: MetricsPoint | null;
+};
+export type MachineMetricsView = {latest: MetricsUpdate | null; history: MetricsPoint[]};
 /** Where a workspace's AWS credentials come from. Must match store.AWSCredentials* in Go. */
 export type AWSCredentialsSource = 'cli' | 'stored';
 
@@ -260,6 +277,9 @@ export const api = {
   /** Every transfer of this run, newest first: to rebuild the list after a reload. */
   listTransfers: (): Promise<Transfer[]> => App.ListTransfers() as Promise<Transfer[]>,
 
+  metricsOf: (connectionId: string): Promise<MachineMetricsView> =>
+    App.MetricsOf(connectionId) as unknown as Promise<MachineMetricsView>,
+
   getAllSettings: ():Promise<Record<string, string>> => App.GetAllSettings(),
   setSetting: (key: string, value: string): Promise<void> => App.SetSetting(key, value),
   deleteSetting: (key: string): Promise<void> => App.DeleteSetting(key)
@@ -286,6 +306,10 @@ export function onSessionStatus(handler: (status: SessionStatus) => void): () =>
  */
 export function onTransferChanged(handler: (transfer: Transfer) => void): () => void {
   return EventsOn('transfer:changed', handler);
+}
+
+export function onMetrics(connectionId: string, handler: (update: MetricsUpdate) => void): () => void {
+  return EventsOn('metrics:' + connectionId, handler);
 }
 
 /** Wails rejects with a bare string, not an Error. Normalise it for the UI. */

@@ -138,8 +138,11 @@ func TestCollectorPublishesLiveSamples(t *testing.T) {
 			t.Fatalf("update %d = %+v", index, update)
 		}
 	}
-	if updates[0].Sample.CPUPercent != nil {
-		t.Error("the first sample has a CPU percent")
+	if updates[0].Sample.CPUPercent != nil || updates[0].Point != nil {
+		t.Error("the first sample has a CPU percent or a point")
+	}
+	if updates[1].Point == nil || !near(updates[1].Point.CPU, 25) {
+		t.Errorf("second point %+v, want CPU 25", updates[1].Point)
 	}
 	if cpu := updates[1].Sample.CPUPercent; cpu == nil || !near(*cpu, 25) {
 		t.Errorf("second sample CPU %v, want 25", cpu)

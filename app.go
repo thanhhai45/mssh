@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"mssh/internal/files"
+	"mssh/internal/metrics"
 	"mssh/internal/secrets"
 	"mssh/internal/session"
 	"mssh/internal/store"
@@ -38,6 +39,13 @@ type App struct {
 	// File transfers live here rather than in a page, so they keep going while
 	// the user moves around the app.
 	transfers *files.Transfers
+
+	metrics *metrics.Collector
+}
+
+type MachineMetrics struct {
+	Latest  *metrics.Update `json:"latest"`
+	History []metrics.Point `json:"history"`
 }
 
 // NewApp creates a new App application struct
@@ -49,6 +57,7 @@ func NewApp(dataStore *store.Store, vault secrets.Vault, sessions *session.Manag
 		pendingHostKeys: make(map[string]*transport.UnknownHostKeyError),
 	}
 	app.transfers = files.NewTransfers(app.emitTransfer)
+	app.metrics = metrics.NewCollector(sessions.RunnerFor, app.emitMetrics)
 	return app
 }
 
@@ -66,6 +75,7 @@ func (app *App) startup(startupContext context.Context) {
 // st.Close: CloseAll can still write "app-quit" for every open session.
 func (app *App) shutdown(shutdownContext context.Context) {
 	// Transfers first: removing a partial upload needs its session still open.
+	app.metrics.StopAll()
 	app.transfers.CancelAll()
 	app.sessions.CloseAll()
 }
@@ -459,6 +469,7 @@ func (app *App) ConnectSession(
 	_ = app.store.MarkConnectionUsed(connectionID)
 
 	app.emitSessionStatus(sessionID, connectionID, "connected", "")
+	app.metrics.Start(connectionID)
 	return sessionID, nil
 }
 
@@ -678,4 +689,19 @@ func (app *App) SetSetting(key string, value string) error {
 // DeleteSetting
 func (app *App) DeleteSetting(key string) error {
 	return app.store.DeleteSetting(key)
+}
+
+func (app *App) MetricsOf(connectionID string) MachineMetrics {
+	view := MachineMetrics{History: app.metrics.History(connectionID)}
+	if latest, found := app.metrics.Latest(connectionID); found {
+		view.Latest = &latest
+	}
+	if view.History == nil {
+		view.History = []metrics.Point{}
+	}
+	return view
+}
+
+func (app *App) emitMetrics(update metrics.Update) {
+	runtime.EventsEmit(app.appContext, "metrics:"+update.ConnectionID, update)
 }

@@ -38,6 +38,7 @@ type Update struct {
 	State        string  `json:"state"`
 	Message      string  `json:"message"`
 	Sample       *Sample `json:"sample"`
+	Point        *Point  `json:"point"`
 }
 
 type RunnerFor func(connectionID string) (transport.CommandRunner, error)
@@ -190,6 +191,7 @@ func (collector *Collector) report(connectionID string, current *machine, update
 	if sample != nil {
 		if point, valid := pointOf(*sample); valid {
 			current.add(point)
+			update.Point = &point
 		}
 		current.latest, current.hasLatest = update, true
 	}
