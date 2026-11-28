@@ -69,6 +69,17 @@ const TINT: Record<WorkspaceColor, string> = {
     violet: 'from-violet-500/8',
 }
 
+const ACCENT: Record<WorkspaceColor, string> = {
+    slate: 'var(--color-slate-400)',
+    red: 'var(--color-red-400)',
+    orange: 'var(--color-orange-400)',
+    amber: 'var(--color-amber-400)',
+    green: 'var(--color-green-400)',
+    teal: 'var(--color-teal-400)',
+    blue: 'var(--color-blue-400)',
+    violet: 'var(--color-violet-400)',
+}
+
 export function isWorkspaceColor(value: string): value is WorkspaceColor {
     return (WORKSPACE_COLORS as readonly string[]).includes(value)
 }
@@ -92,4 +103,8 @@ export function accentEdgeClass(color: string): string {
 
 export function accentTintClass(color: string): string {
     return lookUp(TINT, color)
+}
+
+export function accentValue(color: string): string {
+    return lookUp(ACCENT, color)
 }
