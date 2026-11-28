@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog'
 import {describeConnection, sessionDotClass, type Connection, type Workspace} from '@/lib/api'
 import {accentTextClass} from '@/lib/colors'
+import {OPEN_PALETTE_EVENT} from '@/lib/palette'
 import {isShortcut} from '@/lib/shortcuts'
 import {KindIcon} from '@/components/kind-icon'
 import {useTabs} from '@/lib/tabs-store'
@@ -56,6 +57,17 @@ export function CommandPalette() {
         document.addEventListener('keydown', handleKeyDown)
         return () => document.removeEventListener('keydown', handleKeyDown)
     }, [open])
+
+    useEffect(() => {
+        function handleOpen() {
+            setQuery('')
+            setHighlighted(0)
+            setOpen(true)
+        }
+
+        window.addEventListener(OPEN_PALETTE_EVENT, handleOpen)
+        return () => window.removeEventListener(OPEN_PALETTE_EVENT, handleOpen)
+    }, [])
 
     // Every searchable field is folded into one lowercase string per entry, so
     // matching is a substring test rather than a scan of five fields.
