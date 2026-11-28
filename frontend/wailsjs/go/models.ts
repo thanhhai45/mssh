@@ -180,6 +180,26 @@ export namespace metrics {
 	        this.load1 = source["load1"];
 	    }
 	}
+	export class Process {
+	    pid: number;
+	    user: string;
+	    cpuPercent: number;
+	    memoryBytes: number;
+	    command: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Process(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.pid = source["pid"];
+	        this.user = source["user"];
+	        this.cpuPercent = source["cpuPercent"];
+	        this.memoryBytes = source["memoryBytes"];
+	        this.command = source["command"];
+	    }
+	}
 	export class Sample {
 	    // Go type: time
 	    at: any;

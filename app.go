@@ -728,3 +728,17 @@ func (app *App) ProbeOf(connectionID string) *probe.Report {
 func (app *App) emitProbe(report probe.Report) {
 	runtime.EventsEmit(app.appContext, "probe:"+report.ConnectionID, report)
 }
+
+func (app *App) TopProcesses(connectionID string) ([]metrics.Process, error) {
+	runner, err := app.sessions.RunnerFor(connectionID)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(app.appContext, 5*time.Second)
+	defer cancel()
+	stdout, _, err := runner.Run(ctx, metrics.ProcessesCommand, nil)
+	if err != nil {
+		return nil, err
+	}
+	return metrics.ParseProcesses(stdout), nil
+}

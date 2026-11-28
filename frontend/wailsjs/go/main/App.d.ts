@@ -6,6 +6,7 @@ import {transport} from '../models';
 import {main} from '../models';
 import {session} from '../models';
 import {probe} from '../models';
+import {metrics} from '../models';
 
 export function CancelTransfer(arg1:string):Promise<void>;
 
@@ -80,6 +81,8 @@ export function SetConnectionPassword(arg1:string,arg2:string):Promise<void>;
 export function SetSetting(arg1:string,arg2:string):Promise<void>;
 
 export function SetWorkspaceAWSSecret(arg1:string,arg2:string,arg3:string):Promise<void>;
+
+export function TopProcesses(arg1:string):Promise<Array<metrics.Process>>;
 
 export function TrustHostKey(arg1:string):Promise<void>;
 

@@ -1,6 +1,6 @@
 import * as App from '../../wailsjs/go/main/App';
 import {EventsOn} from '../../wailsjs/runtime/runtime';
-import type {files, metrics, session, store, transport} from '../../wailsjs/go/models';
+import type {files, metrics, probe, session, store, transport} from '../../wailsjs/go/models';
 import {asSessionId, type SessionId} from './ids';
 
 /* ---------------- Types ---------------- */
@@ -41,6 +41,20 @@ export type MetricsUpdate = {
   point: MetricsPoint | null;
 };
 export type MachineMetricsView = {latest: MetricsUpdate | null; history: MetricsPoint[]};
+export type TopProcess = metrics.Process;
+export type ProbeState = 'probing' | 'ready' | 'unsupported' | 'no-commands' | 'failed';
+export type ProbeRuntime = probe.Runtime;
+export type ProbeMachine = Omit<probe.Machine, 'runtimes' | 'convertValues'> & {runtimes: ProbeRuntime[]};
+export type ProbeUpdates = Omit<probe.Updates, 'security'> & {security: number | null};
+export type ProbeReport = {
+  connectionId: string;
+  state: ProbeState;
+  message: string;
+  machine: ProbeMachine | null;
+  updates: ProbeUpdates | null;
+  checkingUpdates: boolean;
+  probedAt: string;
+};
 /** Where a workspace's AWS credentials come from. Must match store.AWSCredentials* in Go. */
 export type AWSCredentialsSource = 'cli' | 'stored';
 
@@ -279,6 +293,9 @@ export const api = {
 
   metricsOf: (connectionId: string): Promise<MachineMetricsView> =>
     App.MetricsOf(connectionId) as unknown as Promise<MachineMetricsView>,
+  probeOf: (connectionId: string): Promise<ProbeReport | null> =>
+    App.ProbeOf(connectionId) as unknown as Promise<ProbeReport | null>,
+  topProcesses: (connectionId: string): Promise<TopProcess[]> => App.TopProcesses(connectionId),
 
   getAllSettings: ():Promise<Record<string, string>> => App.GetAllSettings(),
   setSetting: (key: string, value: string): Promise<void> => App.SetSetting(key, value),
@@ -310,6 +327,10 @@ export function onTransferChanged(handler: (transfer: Transfer) => void): () => 
 
 export function onMetrics(connectionId: string, handler: (update: MetricsUpdate) => void): () => void {
   return EventsOn('metrics:' + connectionId, handler);
+}
+
+export function onProbe(connectionId: string, handler: (report: ProbeReport) => void): () => void {
+  return EventsOn('probe:' + connectionId, handler);
 }
 
 /** Wails rejects with a bare string, not an Error. Normalise it for the UI. */

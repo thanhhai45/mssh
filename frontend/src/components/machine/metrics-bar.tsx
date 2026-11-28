@@ -2,41 +2,12 @@ import type {ReactNode} from 'react'
 
 import {Meter} from '@/components/charts/meter'
 import {Sparkline} from '@/components/charts/sparkline'
-import type {MetricsDisk} from '@/lib/api'
+import {gigabytes, levelClass, rate, shortUptime, usedPercent} from '@/lib/metrics-format'
 import type {MachineMetrics} from '@/lib/metrics-store'
 import {cn} from '@/lib/utils'
 
-const GIB = 1024 ** 3
 const SPARKLINE_POINTS = 20
 const DASH = '—'
-
-function levelClass(percent: number): string {
-    if (percent >= 90) return 'bg-bad'
-    if (percent >= 70) return 'bg-warn'
-    return 'bg-primary'
-}
-
-function rate(bytesPerSecond: number): string {
-    if (bytesPerSecond >= 1024 ** 2) return `${(bytesPerSecond / 1024 ** 2).toFixed(1)} MB/s`
-    if (bytesPerSecond >= 1024) return `${Math.round(bytesPerSecond / 1024)} KB/s`
-    return `${Math.round(bytesPerSecond)} B/s`
-}
-
-function uptime(seconds: number): string {
-    const days = Math.floor(seconds / 86400)
-    const hours = Math.floor((seconds % 86400) / 3600)
-    return days > 0 ? `${days}d ${hours}h` : `${hours}h ${Math.floor((seconds % 3600) / 60)}m`
-}
-
-function gigabytes(bytes: number): string {
-    const value = bytes / GIB
-    return value < 10 ? value.toFixed(1) : String(Math.round(value))
-}
-
-function usedPercent(disk: MetricsDisk): number {
-    const usable = disk.usedBytes + disk.availableBytes
-    return usable > 0 ? (disk.usedBytes / usable) * 100 : 0
-}
 
 type Status = {text: string; dotClassName: string; title?: string}
 
@@ -125,7 +96,7 @@ export function MetricsBar({metrics, connected, kind}: {
                     )}
                 </Cell>
                 <Cell label="Load 1 · 5 · 15 min" value={sample ? sample.load.map((value) => value.toFixed(2)).join(' ') : DASH}/>
-                <Cell label="Uptime" value={sample ? uptime(sample.uptimeSeconds) : DASH}/>
+                <Cell label="Uptime" value={sample ? shortUptime(sample.uptimeSeconds) : DASH}/>
             </div>
 
             <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground" title={status.title}>

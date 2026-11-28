@@ -150,6 +150,10 @@ export function SetWorkspaceAWSSecret(arg1, arg2, arg3) {
   return window['go']['main']['App']['SetWorkspaceAWSSecret'](arg1, arg2, arg3);
 }
 
+export function TopProcesses(arg1) {
+  return window['go']['main']['App']['TopProcesses'](arg1);
+}
+
 export function TrustHostKey(arg1) {
   return window['go']['main']['App']['TrustHostKey'](arg1);
 }

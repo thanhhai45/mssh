@@ -6,6 +6,7 @@ import {FilesDrawer} from '@/components/files-drawer'
 import {HostKeyDialog} from '@/components/host-key-dialog'
 import {MachineHeader} from '@/components/machine/machine-header'
 import {MetricsBar} from '@/components/machine/metrics-bar'
+import {ServerTab} from '@/components/machine/server-tab'
 import {SubNav} from '@/components/machine/sub-nav'
 import {TabPlaceholder} from '@/components/machine/tab-placeholder'
 import {PasswordDialog} from '@/components/password-dialog'
@@ -362,6 +363,8 @@ export function ServerTerminalPage() {
                         {activeTab && <XtermView key={activeTab.id} tabId={activeTab.id}/>}
                     </div>
                 </div>
+            ) : tab === 'server' ? (
+                <ServerTab connectionId={connection.id} connected={machineConnected} kind={connection.kind} metrics={metrics}/>
             ) : (
                 <TabPlaceholder tab={tab}/>
             )}
