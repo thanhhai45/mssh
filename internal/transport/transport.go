@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"strings"
 
 	"github.com/pkg/sftp"
 )
@@ -83,6 +85,32 @@ type FileBrowser interface {
 // ErrNoFileBrowsing is what a session that cannot move files answers.
 var ErrNoFileBrowsing = errors.New(
 	"this connection runs a program rather than holding an SSH connection, so it cannot browse files")
+
+type CommandRunner interface {
+	Run(ctx context.Context, command string, stdin io.Reader) (stdout []byte, stderr []byte, err error)
+	Stream(ctx context.Context, command string) (io.ReadCloser, error)
+}
+
+var ErrNoCommands = errors.New(
+	"this connection runs a program rather than holding an SSH connection, so it cannot run commands; use SSH over SSM instead")
+
+var ErrOutputTooLarge = errors.New("the command printed more than 4 MiB")
+
+type ExitError struct {
+	Code   int
+	Stderr []byte
+}
+
+func (exitError *ExitError) Error() string {
+	message := strings.TrimSpace(string(exitError.Stderr))
+	if index := strings.LastIndexByte(message, '\n'); index >= 0 {
+		message = message[index+1:]
+	}
+	if message == "" {
+		return fmt.Sprintf("the command exited with status %d", exitError.Code)
+	}
+	return fmt.Sprintf("the command exited with status %d: %s", exitError.Code, message)
+}
 
 type Dialer interface {
 	// Name is used in error messages.

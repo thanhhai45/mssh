@@ -128,6 +128,8 @@ type sshSession struct {
 
 	// files is the session's SFTP client, sharing the connection above.
 	files sharedSFTP
+
+	commands commandChannels
 }
 
 // openSFTP starts the sftp subsystem on an SSH connection that is already
@@ -165,6 +167,7 @@ func (session *sshSession) Close() error {
 		// Before the connection it runs on: closed after, the client's
 		// goroutines would only see the connection die under them.
 		session.closeSFTP()
+		session.commands.close()
 		closeErr = session.client.Close()
 	})
 	return closeErr
