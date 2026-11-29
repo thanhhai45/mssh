@@ -91,7 +91,7 @@ func (recorder *recorder) last() (Update, bool) {
 func newTestCollector(t *testing.T, runnerFor RunnerFor) (*Collector, *recorder) {
 	t.Helper()
 	published := &recorder{}
-	collector := NewCollector(runnerFor, published.publish)
+	collector := NewCollector(runnerFor, published.publish, func(Minute) {})
 	collector.interval = time.Millisecond
 	collector.timeout = time.Second
 	var ticks atomic.Int64
@@ -304,7 +304,7 @@ func TestStopAllEndsEveryMachine(t *testing.T) {
 	before := runtime.NumGoroutine()
 	runner := &fakeRunner{output: busyOutput, delay: time.Hour}
 	published := &recorder{}
-	collector := NewCollector(always(runner), published.publish)
+	collector := NewCollector(always(runner), published.publish, func(Minute) {})
 	collector.interval = time.Millisecond
 
 	for index := range 3 {
@@ -333,12 +333,13 @@ func TestStopAllEndsEveryMachine(t *testing.T) {
 func BenchmarkCollectorTick(b *testing.B) {
 	output := readTestdata(b, "ubuntu-8core.txt")
 	runner := &fakeRunner{output: func(int) ([]byte, error) { return output, nil }}
-	collector := NewCollector(always(runner), func(Update) {})
+	collector := NewCollector(always(runner), func(Update) {}, func(Minute) {})
 	current := &machine{}
 	collector.machines["machine"] = current
 	var previous *Snapshot
+	var average minuteAverage
 	b.ReportAllocs()
 	for b.Loop() {
-		collector.tick(context.Background(), "machine", current, &previous)
+		collector.tick(context.Background(), "machine", current, &previous, &average)
 	}
 }

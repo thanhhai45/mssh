@@ -46,6 +46,7 @@ type RunnerFor func(connectionID string) (transport.CommandRunner, error)
 type Collector struct {
 	runnerFor RunnerFor
 	publish   func(Update)
+	record    func(Minute)
 	interval  time.Duration
 	timeout   time.Duration
 	now       func() time.Time
@@ -65,10 +66,11 @@ type machine struct {
 	oldest       int
 }
 
-func NewCollector(runnerFor RunnerFor, publish func(Update)) *Collector {
+func NewCollector(runnerFor RunnerFor, publish func(Update), record func(Minute)) *Collector {
 	return &Collector{
 		runnerFor: runnerFor,
 		publish:   publish,
+		record:    record,
 		interval:  collectInterval,
 		timeout:   collectTimeout,
 		now:       time.Now,
@@ -136,9 +138,12 @@ func (collector *Collector) collect(ctx context.Context, connectionID string, cu
 	ticker := time.NewTicker(collector.interval)
 	defer ticker.Stop()
 
+	var average minuteAverage
+	defer collector.save(connectionID, &average)
+
 	var previous *Snapshot
 	for {
-		if collector.tick(ctx, connectionID, current, &previous) {
+		if collector.tick(ctx, connectionID, current, &previous, &average) {
 			return
 		}
 		select {
@@ -149,7 +154,7 @@ func (collector *Collector) collect(ctx context.Context, connectionID string, cu
 	}
 }
 
-func (collector *Collector) tick(ctx context.Context, connectionID string, current *machine, previous **Snapshot) bool {
+func (collector *Collector) tick(ctx context.Context, connectionID string, current *machine, previous **Snapshot, average *minuteAverage) bool {
 	runner, err := collector.runnerFor(connectionID)
 	if errors.Is(err, transport.ErrNoCommands) {
 		return collector.finish(connectionID, current, StateNoCommands, false)
@@ -174,11 +179,31 @@ func (collector *Collector) tick(ctx context.Context, connectionID string, curre
 		return collector.finish(connectionID, current, StateUnsupported, false)
 	}
 	*previous = &snapshot
-	collector.report(connectionID, current, Update{State: StateLive, Sample: &sample}, &sample)
+
+	point, valid := pointOf(sample)
+	if !valid {
+		collector.report(connectionID, current, Update{State: StateLive, Sample: &sample}, nil)
+		return false
+	}
+	collector.report(connectionID, current, Update{State: StateLive, Sample: &sample}, &point)
+	if minute, done := average.add(point, sample); done {
+		collector.keep(connectionID, minute)
+	}
 	return false
 }
 
-func (collector *Collector) report(connectionID string, current *machine, update Update, sample *Sample) {
+func (collector *Collector) save(connectionID string, average *minuteAverage) {
+	if minute, done := average.take(); done {
+		collector.keep(connectionID, minute)
+	}
+}
+
+func (collector *Collector) keep(connectionID string, minute Minute) {
+	minute.ConnectionID = connectionID
+	collector.record(minute)
+}
+
+func (collector *Collector) report(connectionID string, current *machine, update Update, point *Point) {
 	update.ConnectionID = connectionID
 
 	collector.mutex.Lock()
@@ -188,11 +213,11 @@ func (collector *Collector) report(connectionID string, current *machine, update
 		return
 	}
 	current.startedAgain = false
-	if sample != nil {
-		if point, valid := pointOf(*sample); valid {
-			current.add(point)
-			update.Point = &point
-		}
+	if point != nil {
+		current.add(*point)
+		update.Point = point
+	}
+	if update.Sample != nil {
 		current.latest, current.hasLatest = update, true
 	}
 	collector.publish(update)

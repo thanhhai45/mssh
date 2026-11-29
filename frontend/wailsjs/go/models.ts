@@ -156,6 +156,18 @@ export namespace metrics {
 	        this.inodesUsed = source["inodesUsed"];
 	    }
 	}
+	export class Forecast {
+	    daysUntilFull: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Forecast(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.daysUntilFull = source["daysUntilFull"];
+	    }
+	}
 	export class Point {
 	    at: number;
 	    cpu: number;

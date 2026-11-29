@@ -41,6 +41,7 @@ export type MetricsUpdate = {
   point: MetricsPoint | null;
 };
 export type MachineMetricsView = {latest: MetricsUpdate | null; history: MetricsPoint[]};
+export type DiskForecast = metrics.Forecast;
 export type TopProcess = metrics.Process;
 export type ProbeState = 'probing' | 'ready' | 'unsupported' | 'no-commands' | 'failed';
 export type ProbeRuntime = probe.Runtime;
@@ -296,6 +297,10 @@ export const api = {
   probeOf: (connectionId: string): Promise<ProbeReport | null> =>
     App.ProbeOf(connectionId) as unknown as Promise<ProbeReport | null>,
   topProcesses: (connectionId: string): Promise<TopProcess[]> => App.TopProcesses(connectionId),
+  metricsHistory: (connectionId: string, minutes: number): Promise<MetricsPoint[]> =>
+    App.MetricsHistory(connectionId, minutes),
+  diskForecast: (connectionId: string): Promise<DiskForecast | null> =>
+    App.DiskForecast(connectionId) as Promise<DiskForecast | null>,
 
   getAllSettings: ():Promise<Record<string, string>> => App.GetAllSettings(),
   setSetting: (key: string, value: string): Promise<void> => App.SetSetting(key, value),

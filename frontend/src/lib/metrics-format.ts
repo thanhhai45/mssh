@@ -46,3 +46,15 @@ export function usedPercent(disk: MetricsDisk): number {
 export function percent(value: number): string {
     return `${Math.round(value)}%`
 }
+
+export function fullIn(days: number): string {
+    if (days < 1) return 'Full within a day'
+    const rounded = Math.round(days)
+    return `Full in about ${rounded} ${rounded === 1 ? 'day' : 'days'}`
+}
+
+export function fullInClass(days: number): string {
+    if (days <= 7) return 'text-bad'
+    if (days <= 30) return 'text-warn'
+    return 'text-muted-foreground'
+}

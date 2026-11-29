@@ -46,6 +46,10 @@ export function DisconnectSession(arg1) {
   return window['go']['main']['App']['DisconnectSession'](arg1);
 }
 
+export function DiskForecast(arg1) {
+  return window['go']['main']['App']['DiskForecast'](arg1);
+}
+
 export function DownloadFile(arg1, arg2) {
   return window['go']['main']['App']['DownloadFile'](arg1, arg2);
 }
@@ -100,6 +104,10 @@ export function ListTransfers() {
 
 export function ListWorkspaces() {
   return window['go']['main']['App']['ListWorkspaces']();
+}
+
+export function MetricsHistory(arg1, arg2) {
+  return window['go']['main']['App']['MetricsHistory'](arg1, arg2);
 }
 
 export function MetricsOf(arg1) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"mssh/internal/files"
 	"mssh/internal/metrics"
 	"mssh/internal/probe"
@@ -59,7 +60,7 @@ func NewApp(dataStore *store.Store, vault secrets.Vault, sessions *session.Manag
 		pendingHostKeys: make(map[string]*transport.UnknownHostKeyError),
 	}
 	app.transfers = files.NewTransfers(app.emitTransfer)
-	app.metrics = metrics.NewCollector(sessions.RunnerFor, app.emitMetrics)
+	app.metrics = metrics.NewCollector(sessions.RunnerFor, app.emitMetrics, app.keepMinute)
 	app.probes = probe.NewProber(sessions.RunnerFor, app.emitProbe)
 	return app
 }
@@ -72,6 +73,10 @@ func (app *App) startup(startupContext context.Context) {
 	// Running the user's login shell costs most of a second. Do it now, in the
 	// background, rather than when somebody is waiting for a connection.
 	transport.WarmShellEnvironment()
+
+	if _, err := app.store.PruneMetricSamples(time.Now().Add(-metricsKeptFor).UnixMilli()); err != nil {
+		log.Printf("metrics: %v", err)
+	}
 }
 
 // shutdown runs before wails.Run returns, and so before main's deferred
@@ -711,6 +716,76 @@ func (app *App) MetricsOf(connectionID string) MachineMetrics {
 		view.History = []metrics.Point{}
 	}
 	return view
+}
+
+const (
+	metricsKeptFor      = 7 * 24 * time.Hour
+	historyLongest      = 6 * 60
+	forecastLooksBackOn = 24 * time.Hour
+)
+
+func (app *App) keepMinute(minute metrics.Minute) {
+	err := app.store.RecordMetricSample(store.MetricSample{
+		ConnectionID:           minute.ConnectionID,
+		At:                     minute.At,
+		CPU:                    minute.CPU,
+		Memory:                 minute.Memory,
+		DiskRoot:               minute.DiskRoot,
+		DiskRootUsedBytes:      int64(minute.DiskRootUsedBytes),
+		DiskRootAvailableBytes: int64(minute.DiskRootAvailableBytes),
+		Received:               minute.Received,
+		Sent:                   minute.Sent,
+	})
+	if err == nil {
+		err = app.store.PruneMetricSamplesOf(minute.ConnectionID, minute.At-metricsKeptFor.Milliseconds())
+	}
+	if err != nil {
+		log.Printf("metrics: %v", err)
+	}
+}
+
+func (app *App) MetricsHistory(connectionID string, minutes int) ([]metrics.Point, error) {
+	minutes = max(1, min(minutes, historyLongest))
+	since := time.Now().Add(-time.Duration(minutes) * time.Minute).UnixMilli()
+	samples, err := app.store.MetricSamples(connectionID, since)
+	if err != nil {
+		return nil, err
+	}
+	points := make([]metrics.Point, len(samples))
+	for index, sample := range samples {
+		points[index] = metrics.Point{
+			At:       sample.At,
+			CPU:      sample.CPU,
+			Memory:   sample.Memory,
+			DiskRoot: sample.DiskRoot,
+			Received: sample.Received,
+			Sent:     sample.Sent,
+		}
+	}
+	return points, nil
+}
+
+func (app *App) DiskForecast(connectionID string) (*metrics.Forecast, error) {
+	samples, err := app.store.MetricSamples(connectionID, time.Now().Add(-forecastLooksBackOn).UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	usage := make([]metrics.DiskUsage, 0, len(samples))
+	for _, sample := range samples {
+		if sample.DiskRootUsedBytes+sample.DiskRootAvailableBytes == 0 {
+			continue
+		}
+		usage = append(usage, metrics.DiskUsage{
+			At:             sample.At,
+			UsedBytes:      uint64(sample.DiskRootUsedBytes),
+			AvailableBytes: uint64(sample.DiskRootAvailableBytes),
+		})
+	}
+	forecast, found := metrics.ForecastFull(usage)
+	if !found {
+		return nil, nil
+	}
+	return &forecast, nil
 }
 
 func (app *App) emitMetrics(update metrics.Update) {

@@ -1,10 +1,12 @@
-import type {ReactNode} from 'react'
+import {useState, type ReactNode} from 'react'
 
 import {TimeSeries, type TimeValue} from '@/components/charts/time-series'
 import {Panel, type PanelState} from '@/components/machine/panel'
-import type {MetricsPoint, ProbeReport, ProbeUpdates} from '@/lib/api'
+import type {DiskForecast, MetricsPoint, ProbeReport, ProbeUpdates} from '@/lib/api'
 import {formatBytes} from '@/lib/bytes'
 import {
+    fullIn,
+    fullInClass,
     gigabytes,
     levelClass,
     levelTextClass,
@@ -13,12 +15,41 @@ import {
     rate,
     usedPercent,
 } from '@/lib/metrics-format'
+import {useDiskForecast, useMetricsHistory} from '@/lib/metrics-history'
 import type {MachineMetrics} from '@/lib/metrics-store'
 import {useProbe, useTopProcesses} from '@/lib/probe-store'
 import {cn} from '@/lib/utils'
 
-const WINDOW_MS = 15 * 60 * 1000
 const DASH = '—'
+
+const RANGES = [
+    {label: '15m', minutes: 15, spoken: 'the last 15 minutes'},
+    {label: '1h', minutes: 60, spoken: 'the last hour'},
+    {label: '6h', minutes: 360, spoken: 'the last 6 hours'},
+] as const
+
+type Range = (typeof RANGES)[number]
+
+function RangePicker({value, onChange}: {value: Range; onChange: (range: Range) => void}) {
+    return (
+        <span role="group" aria-label="Time range" className="flex rounded-md border p-0.5">
+            {RANGES.map((range) => (
+                <button
+                    key={range.label}
+                    type="button"
+                    aria-pressed={range === value}
+                    onClick={() => onChange(range)}
+                    className={cn(
+                        'rounded px-2 font-mono text-sm transition',
+                        range === value ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
+                    )}
+                >
+                    {range.label}
+                </button>
+            ))}
+        </span>
+    )
+}
 
 const RUNTIME_LABEL: Record<string, string> = {
     ruby: 'Ruby',
@@ -81,8 +112,12 @@ export function ServerTab({connectionId, connected, kind, metrics}: {
     kind: string
     metrics: MachineMetrics
 }) {
+    const readable = connected && metrics.state !== 'unsupported' && metrics.state !== 'no-commands' && kind !== 'ssm'
+    const [range, setRange] = useState<Range>(RANGES[0])
     const probe = useProbe(connectionId)
-    const top = useTopProcesses(connectionId, connected && metrics.state !== 'unsupported' && kind !== 'ssm')
+    const top = useTopProcesses(connectionId, readable)
+    const history = useMetricsHistory(connectionId, readable && range !== RANGES[0] ? range.minutes : null)
+    const forecast = useDiskForecast(connectionId, readable)
 
     if (!connected) {
         return <Notice title="Not connected">Connect to see CPU, memory, disks, processes and runtimes.</Notice>
@@ -96,12 +131,27 @@ export function ServerTab({connectionId, connected, kind, metrics}: {
 
     const state: PanelState = metrics.state === 'live' ? 'live' : metrics.state === 'stale' ? 'stale' : 'loading'
     const sample = metrics.sample
-    const points = metrics.points
+    const live = range === RANGES[0]
+    const points = live ? metrics.points : (history.points ?? [])
+    const windowMs = range.minutes * 60 * 1000
+    const historyNote = live
+        ? null
+        : history.error ?? (history.points?.length === 0 ? 'Nothing kept yet. mssh keeps one point a minute while a machine is open.' : null)
     const machine = probe?.machine ?? null
 
     return (
         <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2 xl:grid-cols-3">
-            <CPUPanel state={state} message={metrics.message} metrics={metrics} cpuModel={machine?.cpuModel}/>
+            <CPUPanel
+                state={state}
+                message={metrics.message}
+                metrics={metrics}
+                cpuModel={machine?.cpuModel}
+                points={points}
+                windowMs={windowMs}
+                range={range}
+                onRange={setRange}
+                note={historyNote}
+            />
             <MemoryPanel state={state} message={metrics.message} metrics={metrics}/>
 
             <Panel title="Disks" state={state} message={metrics.message}>
@@ -119,7 +169,12 @@ export function ServerTab({connectionId, connected, kind, metrics}: {
                                 <span className={cn('font-mono tabular-nums', levelTextClass(used))}>{percent(used)}</span>
                             </div>
                             <Bar percent={used} className={levelClass(used)}/>
-                            {inodes && <span className="text-sm text-muted-foreground">{inodes}</span>}
+                            {(inodes || (disk.mount === '/' && forecast)) && (
+                                <span className="flex gap-3 text-sm text-muted-foreground">
+                                    {inodes && <span>{inodes}</span>}
+                                    {disk.mount === '/' && forecast && <ForecastText forecast={forecast}/>}
+                                </span>
+                            )}
                         </div>
                     )
                 })}
@@ -139,9 +194,9 @@ export function ServerTab({connectionId, connected, kind, metrics}: {
                         </div>
                         <TimeSeries
                             values={series(points, direction.pick)}
-                            windowMs={WINDOW_MS}
+                            windowMs={windowMs}
                             height={34}
-                            label={`Network ${direction.label.toLowerCase()} over the last 15 minutes`}
+                            label={`Network ${direction.label.toLowerCase()} over ${range.spoken}`}
                             format={rate}
                             className={direction.color}
                         />
@@ -235,11 +290,27 @@ export function ServerTab({connectionId, connected, kind, metrics}: {
     )
 }
 
+function ForecastText({forecast}: {forecast: DiskForecast}) {
+    return (
+        <span className={cn('ml-auto', fullInClass(forecast.daysUntilFull))} title="From how much / grew over the last 24 hours">
+            {fullIn(forecast.daysUntilFull)}
+        </span>
+    )
+}
+
 type MetricsPanelProps = {state: PanelState; message: string; metrics: MachineMetrics}
 
-function CPUPanel({state, message, metrics, cpuModel}: MetricsPanelProps & {cpuModel?: string}) {
+type CPUPanelProps = MetricsPanelProps & {
+    cpuModel?: string
+    points: MetricsPoint[]
+    windowMs: number
+    range: Range
+    onRange: (range: Range) => void
+    note: string | null
+}
+
+function CPUPanel({state, message, metrics, cpuModel, points: shown, windowMs, range, onRange, note}: CPUPanelProps) {
     const sample = metrics.sample
-    const shown = metrics.points
     const peak = shown.reduce<MetricsPoint | null>((best, point) => (!best || point.cpu > best.cpu ? point : best), null)
     const detail = [
         sample ? `${sample.cores} vCPU` : null,
@@ -253,21 +324,23 @@ function CPUPanel({state, message, metrics, cpuModel}: MetricsPanelProps & {cpuM
             className="md:col-span-2"
             value={sample?.cpuPercent != null ? percent(sample.cpuPercent) : DASH}
             detail={detail}
+            aside={<RangePicker value={range} onChange={onRange}/>}
             state={state}
             message={message}
         >
             <TimeSeries
                 values={series(shown, (point) => point.cpu)}
-                windowMs={WINDOW_MS}
+                windowMs={windowMs}
                 height={140}
                 max={100}
                 fill
                 grid
                 ticks={4}
-                label="CPU usage over the last 15 minutes"
+                label={`CPU usage over ${range.spoken}`}
                 format={percent}
                 className="text-primary"
             />
+            {note && <p className="text-sm text-muted-foreground">{note}</p>}
             {sample?.corePercents && (
                 <div className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-x-4 gap-y-2.5">
                     {sample.corePercents.map((core, index) => (
