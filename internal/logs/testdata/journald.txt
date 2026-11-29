@@ -1,0 +1,12 @@
+Nov 29 13:40:01 web-1 systemd[1]: Started nginx.service - A high performance web server and a reverse proxy server.
+Nov 29 13:40:02 web-1 puma[812]: Puma starting in single mode...
+Nov 29 13:40:02 web-1 puma[812]: * Listening on http://0.0.0.0:3000
+Nov 29 13:41:10 web-1 sidekiq[901]: 2026-11-29T13:41:10.204Z pid=901 tid=2lw WARN: Your Redis network connection is performing extremely poorly.
+Nov 29 13:41:12 web-1 sidekiq[901]: 2026-11-29T13:41:12.881Z pid=901 tid=2lw class=ReportJob jid=8c1f ERROR: Redis::TimeoutError
+Nov 29 13:42:00 web-1 systemd[1]: app.service: Main process exited, code=exited, status=1/FAILURE
+Nov 29 13:42:00 web-1 systemd[1]: app.service: Failed with result 'exit-code'.
+Nov 29 13:42:05 web-1 app[1204]: time=2026-11-29T13:42:05Z level=error msg="cannot reach database" attempt=3
+Nov 29 13:42:06 web-1 app[1204]: time=2026-11-29T13:42:06Z level=warn msg="slow query" took=2.4s
+Nov 29 13:42:07 web-1 app[1204]: time=2026-11-29T13:42:07Z level=info msg="0 errors in the last minute"
+Nov 29 13:42:08 web-1 api[1310]: {"time":"2026-11-29T13:42:08Z","level":"ERROR","msg":"payment declined","order":42}
+Nov 29 13:42:09 web-1 api[1310]: {"time":"2026-11-29T13:42:09Z","level":"warning","msg":"retrying"}

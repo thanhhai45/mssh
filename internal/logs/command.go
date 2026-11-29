@@ -1,0 +1,52 @@
+package logs
+
+import (
+	"fmt"
+	"strconv"
+
+	"mssh/internal/remote"
+	"mssh/internal/store"
+)
+
+const (
+	FollowLines  = 500
+	PreviewLines = 3
+)
+
+func Shown(source store.LogSource, follow bool) (string, error) {
+	lines := strconv.Itoa(PreviewLines)
+	followFlag := ""
+	if follow {
+		lines = strconv.Itoa(FollowLines)
+		followFlag = " -f"
+	}
+	target := remote.Quote(source.Target)
+
+	var command string
+	switch source.Kind {
+	case store.LogSourceFile:
+		if follow {
+			followFlag = " -F"
+		}
+		command = "tail -n " + lines + followFlag + " " + target
+	case store.LogSourceSystemd:
+		command = "journalctl -u " + target + " -n " + lines + followFlag + " --no-pager"
+	case store.LogSourceDocker:
+		command = "docker logs" + followFlag + " --tail " + lines + " " + target
+	default:
+		return "", fmt.Errorf("unknown log source kind %q", source.Kind)
+	}
+
+	if source.UseSudo {
+		command = "sudo -n " + command
+	}
+	return command, nil
+}
+
+func Command(source store.LogSource, follow bool) (string, error) {
+	shown, err := Shown(source, follow)
+	if err != nil {
+		return "", err
+	}
+	return "sh -c " + remote.Quote("exec "+shown+" 2>&1"), nil
+}

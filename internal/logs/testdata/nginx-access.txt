@@ -1,0 +1,7 @@
+192.168.215.1 - - [29/Nov/2026:13:33:12 +0000] "GET / HTTP/1.1" 200 896 "-" "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36" "-"
+192.168.215.1 - - [29/Nov/2026:13:33:12 +0000] "GET / HTTP/1.1" 200 896 "-" "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36" "-"
+192.168.215.1 - - [29/Nov/2026:13:33:12 +0000] "GET /missing HTTP/1.1" 404 555 "-" "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36" "-"
+192.168.215.1 - - [29/Nov/2026:13:33:12 +0000] "GET /wp-login.php HTTP/1.1" 404 555 "-" "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36" "-"
+192.168.215.1 - - [29/Nov/2026:13:33:12 +0000] "GET /api/orders HTTP/1.1" 502 559 "-" "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36" "-"
+192.168.215.1 - - [29/Nov/2026:13:33:12 +0000] "GET /favicon.ico HTTP/1.1" 404 555 "-" "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36" "-"
+192.168.215.1 - - [29/Nov/2026:13:33:12 +0000] "POST /api/orders HTTP/1.1" 502 157 "-" "curl/8.7.1" "-"
