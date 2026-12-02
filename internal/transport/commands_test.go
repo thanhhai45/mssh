@@ -308,12 +308,76 @@ func TestStreamReadsUntilClosed(t *testing.T) {
 		t.Fatalf("close: %v", err)
 	}
 
-	for range commandSlots + 1 {
+	for range streamSlots + 1 {
 		stream, err := session.Stream(context.Background(), "hang")
 		if err != nil {
 			t.Fatalf("Stream: %v", err)
 		}
 		_ = stream.Close()
+	}
+}
+
+func TestStreamsHaveTheirOwnSlots(t *testing.T) {
+	server := newExecServer(t)
+	session := dialExecServer(t, server)
+
+	runs, stopRuns := context.WithCancel(context.Background())
+	var finished sync.WaitGroup
+	for range commandSlots {
+		finished.Go(func() { _, _, _ = session.Run(runs, "hang", nil) })
+	}
+	defer func() {
+		stopRuns()
+		finished.Wait()
+	}()
+	waitForHanging(t, server, commandSlots)
+
+	streamsContext, stopStreams := context.WithTimeout(context.Background(), 5*time.Second)
+	defer stopStreams()
+	var streams []io.ReadCloser
+	for range streamSlots {
+		stream, err := session.Stream(streamsContext, "hang")
+		if err != nil {
+			t.Fatalf("a stream waited behind busy commands: %v", err)
+		}
+		streams = append(streams, stream)
+	}
+	waitForHanging(t, server, commandSlots+streamSlots)
+
+	waiting, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	if _, err := session.Stream(waiting, "hang"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("stream %d: %v, want it to wait for a free slot", streamSlots+1, err)
+	}
+
+	_ = streams[0].Close()
+	again, err := session.Stream(context.Background(), "hang")
+	if err != nil {
+		t.Fatalf("a closed stream did not give its slot back: %v", err)
+	}
+	_ = again.Close()
+	for _, stream := range streams[1:] {
+		_ = stream.Close()
+	}
+}
+
+func waitForHanging(t *testing.T, server *execServer, want int32) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for server.hanging.Load() < want {
+		if time.Now().After(deadline) {
+			t.Fatalf("only %d commands hang, want %d", server.hanging.Load(), want)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestStreamFailsOnceTheSessionIsClosed(t *testing.T) {
+	session := dialExecServer(t, newExecServer(t))
+	session.commands.close()
+
+	if _, err := session.Stream(context.Background(), "hang"); !errors.Is(err, errSessionClosed) {
+		t.Fatalf("err = %v, want errSessionClosed", err)
 	}
 }
 

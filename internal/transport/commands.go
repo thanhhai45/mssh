@@ -16,27 +16,39 @@ const (
 	defaultCommandTimeout = 30 * time.Second
 	maxCommandOutput      = 4 << 20
 	commandSlots          = 3
+	streamSlots           = 2
 )
 
 type commandChannels struct {
-	mutex  sync.Mutex
-	slots  chan struct{}
-	done   chan struct{}
-	closed bool
+	mutex   sync.Mutex
+	slots   chan struct{}
+	streams chan struct{}
+	done    chan struct{}
+	closed  bool
 }
 
-func (channels *commandChannels) ready() (chan struct{}, chan struct{}, bool) {
+func (channels *commandChannels) ready() (chan struct{}, chan struct{}, chan struct{}, bool) {
 	channels.mutex.Lock()
 	defer channels.mutex.Unlock()
 	if channels.slots == nil {
 		channels.slots = make(chan struct{}, commandSlots)
+		channels.streams = make(chan struct{}, streamSlots)
 		channels.done = make(chan struct{})
 	}
-	return channels.slots, channels.done, channels.closed
+	return channels.slots, channels.streams, channels.done, channels.closed
 }
 
 func (channels *commandChannels) acquire(ctx context.Context) error {
-	slots, done, closed := channels.ready()
+	slots, _, done, closed := channels.ready()
+	return take(ctx, slots, done, closed)
+}
+
+func (channels *commandChannels) acquireStream(ctx context.Context) error {
+	_, streams, done, closed := channels.ready()
+	return take(ctx, streams, done, closed)
+}
+
+func take(ctx context.Context, slots chan struct{}, done chan struct{}, closed bool) error {
 	if closed {
 		return errSessionClosed
 	}
@@ -51,12 +63,17 @@ func (channels *commandChannels) acquire(ctx context.Context) error {
 }
 
 func (channels *commandChannels) release() {
-	slots, _, _ := channels.ready()
+	slots, _, _, _ := channels.ready()
 	<-slots
 }
 
+func (channels *commandChannels) releaseStream() {
+	_, streams, _, _ := channels.ready()
+	<-streams
+}
+
 func (channels *commandChannels) close() {
-	_, done, _ := channels.ready()
+	_, _, done, _ := channels.ready()
 	channels.mutex.Lock()
 	defer channels.mutex.Unlock()
 	if !channels.closed {
@@ -181,26 +198,26 @@ func streamOverSSH(
 	client *ssh.Client,
 	command string,
 ) (io.ReadCloser, error) {
-	if err := channels.acquire(ctx); err != nil {
+	if err := channels.acquireStream(ctx); err != nil {
 		return nil, err
 	}
 
 	remote, err := client.NewSession()
 	if err != nil {
-		channels.release()
+		channels.releaseStream()
 		return nil, fmt.Errorf("open a command channel: %w", err)
 	}
 	output, err := remote.StdoutPipe()
 	if err != nil {
 		_ = remote.Close()
-		channels.release()
+		channels.releaseStream()
 		return nil, fmt.Errorf("attach stdout: %w", err)
 	}
 	remote.Stderr = io.Discard
 
 	if err := remote.Start(command); err != nil {
 		_ = remote.Close()
-		channels.release()
+		channels.releaseStream()
 		return nil, fmt.Errorf("start the command: %w", err)
 	}
 
@@ -211,7 +228,7 @@ func streamOverSSH(
 			close(closed)
 			_ = remote.Signal(ssh.SIGKILL)
 			_ = remote.Close()
-			channels.release()
+			channels.releaseStream()
 		},
 	}
 	go func() {

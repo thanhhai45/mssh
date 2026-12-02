@@ -88,7 +88,7 @@ func (session *sshConfigSession) Stream(ctx context.Context, command string) (io
 	if session.controlPath == "" {
 		return nil, ErrNoCommands
 	}
-	if err := session.commands.acquire(ctx); err != nil {
+	if err := session.commands.acquireStream(ctx); err != nil {
 		return nil, err
 	}
 
@@ -96,11 +96,11 @@ func (session *sshConfigSession) Stream(ctx context.Context, command string) (io
 	process.Stderr = io.Discard
 	output, err := process.StdoutPipe()
 	if err != nil {
-		session.commands.release()
+		session.commands.releaseStream()
 		return nil, fmt.Errorf("attach stdout: %w", err)
 	}
 	if err := process.Start(); err != nil {
-		session.commands.release()
+		session.commands.releaseStream()
 		return nil, fmt.Errorf("start ssh: %w", err)
 	}
 
@@ -111,7 +111,7 @@ func (session *sshConfigSession) Stream(ctx context.Context, command string) (io
 			close(closed)
 			_ = process.Process.Kill()
 			_ = process.Wait()
-			session.commands.release()
+			session.commands.releaseStream()
 		},
 	}
 	go func() {
