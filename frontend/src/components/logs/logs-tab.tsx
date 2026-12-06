@@ -1,11 +1,15 @@
-import {memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from 'react'
-import {Eraser, Plus, RotateCw, Search, WrapText} from 'lucide-react'
+import {useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from 'react'
+import {Eraser, Pencil, Plus, RotateCw, Search, Trash2, WrapText} from 'lucide-react'
 
+import {DeleteLogSourceDialog} from '@/components/logs/delete-log-source-dialog'
+import {LogRow} from '@/components/logs/log-row'
+import {LogSourceDialog} from '@/components/logs/log-source-dialog'
 import {Notice} from '@/components/machine/notice'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
 import {api, errorMessage, type LogLine, type LogSource, type LogSourceKind} from '@/lib/api'
 import {clearLogs, followLogs, markLogsSeen, useLogSources, type MachineLogs} from '@/lib/logs-store'
+import type {SessionId} from '@/lib/ids'
 import {cn} from '@/lib/utils'
 
 type LevelFilter = 'all' | 'warn' | 'err'
@@ -65,44 +69,19 @@ function plural(count: number, one: string, many: string): string {
     return `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`
 }
 
-const LogRow = memo(function LogRow({line, highlight, wrap}: {line: LogLine; highlight: boolean; wrap: boolean}) {
-    const marked = highlight && line.level !== 'info' && (line.markEnd ?? 0) > 0
-    const start = line.markStart ?? 0
-    const end = line.markEnd ?? 0
-    return (
-        <div
-            className={cn(
-                'px-3 font-mono text-sm leading-5 [contain-intrinsic-size:auto_20px] [content-visibility:auto]',
-                wrap ? 'break-all whitespace-pre-wrap' : 'whitespace-pre',
-                highlight && line.level === 'err' && 'bg-bad/10',
-            )}
-        >
-            {marked ? (
-                <>
-                    {line.text.slice(0, start)}
-                    <span className={cn('font-semibold', line.level === 'err' ? 'text-bad' : 'text-warn')}>
-                        {line.text.slice(start, end)}
-                    </span>
-                    {line.text.slice(end)}
-                </>
-            ) : (
-                line.text || ' '
-            )}
-        </div>
-    )
-})
-
-function SourceList({sources, selectedId, logs, following, connectionName, onPick}: {
+function SourceList({sources, selectedId, logs, following, connectionName, onPick, onAdd, onDelete}: {
     sources: LogSource[]
     selectedId: string | null
     logs: MachineLogs
     following: boolean
     connectionName: string
     onPick: (source: LogSource) => void
+    onAdd: () => void
+    onDelete: (source: LogSource) => void
 }) {
     return (
         <aside className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto">
-            <Button size="sm" variant="outline" disabled title="The Add log source dialog comes next">
+            <Button size="sm" variant="outline" onClick={onAdd}>
                 <Plus/>
                 Add log source
             </Button>
@@ -118,28 +97,41 @@ function SourceList({sources, selectedId, logs, following, connectionName, onPic
                             const broken = active && logs.sourceId === source.id &&
                                 (logs.state === 'failed' || logs.state === 'needs-password' || logs.state === 'no-commands')
                             return (
-                                <button
+                                <div
                                     key={source.id}
-                                    type="button"
-                                    aria-pressed={active}
-                                    onClick={() => onPick(source)}
                                     className={cn(
-                                        'flex items-start gap-2 rounded-md px-2 py-1.5 text-left',
+                                        'group flex items-start rounded-md',
                                         active ? 'bg-primary/15 text-foreground' : 'text-foreground/85 hover:bg-secondary',
                                     )}
                                 >
-                                    <span
-                                        aria-hidden
-                                        className={cn(
-                                            'mt-2 size-1.5 shrink-0 rounded-full',
-                                            broken ? 'bg-bad' : live ? (following ? 'bg-ok' : 'bg-warn') : 'bg-transparent',
-                                        )}
-                                    />
-                                    <span className="flex min-w-0 flex-col">
-                                        <span className="truncate text-sm font-medium">{source.name}</span>
-                                        <span className="truncate font-mono text-sm text-muted-foreground">{whereOf(source)}</span>
-                                    </span>
-                                </button>
+                                    <button
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => onPick(source)}
+                                        className="flex min-w-0 flex-1 items-start gap-2 px-2 py-1.5 text-left"
+                                    >
+                                        <span
+                                            aria-hidden
+                                            className={cn(
+                                                'mt-2 size-1.5 shrink-0 rounded-full',
+                                                broken ? 'bg-bad' : live ? (following ? 'bg-ok' : 'bg-warn') : 'bg-transparent',
+                                            )}
+                                        />
+                                        <span className="flex min-w-0 flex-col">
+                                            <span className="truncate text-sm font-medium">{source.name}</span>
+                                            <span className="truncate font-mono text-sm text-muted-foreground">{whereOf(source)}</span>
+                                        </span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        aria-label={`Delete ${source.name}`}
+                                        title="Delete this log source"
+                                        onClick={() => onDelete(source)}
+                                        className="m-1 rounded p-1 text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-bad/15 hover:text-bad focus-visible:opacity-100"
+                                    >
+                                        <Trash2 className="size-4"/>
+                                    </button>
+                                </div>
                             )
                         })}
                     </section>
@@ -166,14 +158,19 @@ function Banner({tone, message, action}: {tone: 'bad' | 'warn'; message: string;
     )
 }
 
-export function LogsTab({connectionId, connectionName, connected, kind, logs}: {
+type Editing = {source: LogSource | null}
+
+export function LogsTab({connectionId, connectionName, connected, sessionId, kind, logs}: {
     connectionId: string
     connectionName: string
     connected: boolean
+    sessionId: SessionId | null
     kind: string
     logs: MachineLogs
 }) {
-    const {sources, error: sourcesError} = useLogSources(connectionId)
+    const {sources, error: sourcesError, reload} = useLogSources(connectionId)
+    const [editing, setEditing] = useState<Editing | null>(null)
+    const [deleting, setDeleting] = useState<LogSource | null>(null)
     const [picked, setPicked] = useState<string | null>(null)
     const [frozen, setFrozen] = useState<Frozen | null>(null)
     const [query, setQuery] = useState('')
@@ -183,8 +180,10 @@ export function LogsTab({connectionId, connectionName, connected, kind, logs}: {
     const [followError, setFollowError] = useState<string | null>(null)
     const scroller = useRef<HTMLDivElement>(null)
 
-    const selectedId = picked ?? logs.sourceId ?? sources?.[0]?.id ?? null
-    const selected = sources?.find((source) => source.id === selectedId) ?? null
+    const selected = sources?.find((source) => source.id === picked) ??
+        sources?.find((source) => source.id === logs.sourceId) ??
+        sources?.[0] ??
+        null
     const followable = connected && kind !== 'ssm'
     const following = frozen === null
 
@@ -236,6 +235,45 @@ export function LogsTab({connectionId, connectionName, connected, kind, logs}: {
         if (following && element) element.scrollTop = element.scrollHeight
     }, [following, visible, wrap, selectedSourceId])
 
+    const dialog = editing && (
+        <LogSourceDialog
+            key={editing.source?.id ?? 'new'}
+            connectionId={connectionId}
+            connectionName={connectionName}
+            connected={connected}
+            sessionId={sessionId}
+            source={editing.source}
+            onClose={() => setEditing(null)}
+            onSaved={(saved, created) => {
+                setEditing(null)
+                reload()
+                if (created) {
+                    setPicked(saved.id)
+                    setFrozen(null)
+                }
+            }}
+            onDeleted={(id) => {
+                setEditing(null)
+                reload()
+                if (picked === id) setPicked(null)
+            }}
+        />
+    )
+
+    const confirmDelete = deleting && (
+        <DeleteLogSourceDialog
+            key={deleting.id}
+            source={deleting}
+            connectionName={connectionName}
+            onCancel={() => setDeleting(null)}
+            onDeleted={(id) => {
+                setDeleting(null)
+                reload()
+                if (picked === id) setPicked(null)
+            }}
+        />
+    )
+
     if (!connected) {
         return <Notice title="Not connected">Connect to follow this machine’s logs.</Notice>
     }
@@ -250,13 +288,16 @@ export function LogsTab({connectionId, connectionName, connected, kind, logs}: {
     }
     if (sources.length === 0 || !selected) {
         return (
-            <Notice title="No log sources yet">
-                <p>Save a log file, a systemd unit or a Docker container for {connectionName}, then follow it here.</p>
-                <Button size="sm" className="mt-3" disabled title="The Add log source dialog comes next">
-                    <Plus/>
-                    Add log source
-                </Button>
-            </Notice>
+            <>
+                <Notice title="No log sources yet">
+                    <p>Save a log file, a systemd unit or a Docker container for {connectionName}, then follow it here.</p>
+                    <Button size="sm" className="mt-3" onClick={() => setEditing({source: null})}>
+                        <Plus/>
+                        Add log source
+                    </Button>
+                </Notice>
+                {dialog}
+            </>
         )
     }
 
@@ -333,6 +374,8 @@ export function LogsTab({connectionId, connectionName, connected, kind, logs}: {
                 following={following}
                 connectionName={connectionName}
                 onPick={pick}
+                onAdd={() => setEditing({source: null})}
+                onDelete={setDeleting}
             />
 
             <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card text-card-foreground">
@@ -341,6 +384,10 @@ export function LogsTab({connectionId, connectionName, connected, kind, logs}: {
                         <span className="truncate font-medium">{selected.name}</span>
                         <span className="truncate font-mono text-sm text-muted-foreground">{whereOf(selected)}</span>
                     </div>
+                    <Button size="sm" variant="ghost" onClick={() => setEditing({source: selected})}>
+                        <Pencil/>
+                        Edit
+                    </Button>
                     <button
                         type="button"
                         aria-pressed={following}
@@ -436,6 +483,8 @@ export function LogsTab({connectionId, connectionName, connected, kind, logs}: {
                     </span>
                 </footer>
             </section>
+            {dialog}
+            {confirmDelete}
         </div>
     )
 }

@@ -6,6 +6,7 @@ const RING_SIZE = 1000
 
 export type MachineLogs = {
     sourceId: string | null
+    run: number
     state: LogsState | 'idle'
     message: string
     first: number
@@ -19,6 +20,7 @@ export type MachineLogs = {
 
 const IDLE: MachineLogs = {
     sourceId: null,
+    run: 0,
     state: 'idle',
     message: '',
     first: 0,
@@ -37,14 +39,14 @@ type Entry = {
     stopListening: () => void
 }
 
-type Seen = {sourceId: string | null; errors: number}
+type Seen = {sourceId: string | null; run: number; errors: number}
 
 const entries = new Map<string, Entry>()
 const seen = new Map<string, Seen>()
 
 function unseenOf(connectionId: string, value: MachineLogs): number {
     const last = seen.get(connectionId)
-    if (!last || last.sourceId !== value.sourceId) return value.errors
+    if (!last || last.sourceId !== value.sourceId || last.run !== value.run) return value.errors
     return Math.max(0, value.errors - last.errors)
 }
 
@@ -81,13 +83,15 @@ function trim(first: number, lines: LogLine[]): {first: number; lines: LogLine[]
 function apply(connectionId: string, entry: Entry, update: LogsUpdate) {
     if (entry.wanted && update.sourceId !== entry.wanted) return
     const current = entry.value
-    const sameSource = current.sourceId === update.sourceId
-    const merged = sameSource
+    if (current.sourceId === update.sourceId && update.run < current.run) return
+    const sameRun = current.sourceId === update.sourceId && current.run === update.run
+    const merged = sameRun
         ? mergeLines(current.first, current.lines, update.first, update.lines)
         : trim(update.first, update.lines)
 
     publish(connectionId, entry, {
         sourceId: update.sourceId,
+        run: update.run,
         state: update.state,
         message: update.message,
         first: merged.first,
@@ -95,7 +99,7 @@ function apply(connectionId: string, entry: Entry, update: LogsUpdate) {
         perSecond: update.perSecond,
         errors: update.errors,
         warnings: update.warnings,
-        skipped: (sameSource ? current.skipped : 0) + update.dropped,
+        skipped: (sameRun ? current.skipped : 0) + update.dropped,
         unseenErrors: 0,
     })
 }
@@ -151,7 +155,7 @@ export async function clearLogs(connectionId: string): Promise<void> {
     const entry = entries.get(connectionId)
     if (entry) {
         const value = entry.value
-        seen.set(connectionId, {sourceId: value.sourceId, errors: 0})
+        seen.set(connectionId, {sourceId: value.sourceId, run: value.run, errors: 0})
         publish(connectionId, entry, {
             ...value,
             first: value.first + value.lines.length,
@@ -169,8 +173,8 @@ export function markLogsSeen(connectionId: string) {
     if (!entry) return
     const value = entry.value
     const last = seen.get(connectionId)
-    if (last && last.sourceId === value.sourceId && last.errors === value.errors) return
-    seen.set(connectionId, {sourceId: value.sourceId, errors: value.errors})
+    if (last && last.sourceId === value.sourceId && last.run === value.run && last.errors === value.errors) return
+    seen.set(connectionId, {sourceId: value.sourceId, run: value.run, errors: value.errors})
     publish(connectionId, entry, value)
 }
 

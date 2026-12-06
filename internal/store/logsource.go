@@ -86,6 +86,10 @@ func (input LogSourceInput) normalize() (LogSourceInput, error) {
 	return input, nil
 }
 
+func (input LogSourceInput) Normalized() (LogSourceInput, error) {
+	return input.normalize()
+}
+
 const logSourceColumns = `id, connection_id, name, kind, target, use_sudo, highlight, position, created_at`
 
 func logSourceScanTargets(source *LogSource) []any {

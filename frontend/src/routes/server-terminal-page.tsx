@@ -82,6 +82,7 @@ export function ServerTerminalPage() {
     const isConnected = state === 'connected'
     const isConnecting = state === 'connecting'
     const machineConnected = tabs.some((terminalTab) => terminalTab.sessionId && stateOf(terminalTab.sessionId) === 'connected')
+    const machineSessionId = tabs.find((terminalTab) => terminalTab.sessionId && stateOf(terminalTab.sessionId) === 'connected')?.sessionId ?? null
 
     // Visiting a machine gives it a terminal, the way it always has. The tab is
     // a side effect of navigating here, which is why it belongs in an effect.
@@ -374,6 +375,7 @@ export function ServerTerminalPage() {
                     connectionId={connection.id}
                     connectionName={connection.name}
                     connected={machineConnected}
+                    sessionId={machineSessionId}
                     kind={connection.kind}
                     logs={logs}
                 />

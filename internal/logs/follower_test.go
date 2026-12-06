@@ -359,6 +359,9 @@ func TestFollowerNoticesSudoWantsAPassword(t *testing.T) {
 	if lines := published.lines(); len(lines) != 0 {
 		t.Errorf("sudo's message became a log line: %+v", lines)
 	}
+	if message := published.last().Message; !strings.Contains(message, "usermod -aG adm") {
+		t.Errorf("message %q does not say how to read without sudo", message)
+	}
 	waitFor(t, "the stream to close", func() bool { return runner.stream(0).closed.Load() })
 }
 
@@ -451,12 +454,25 @@ func TestFollowingAgainAfterTheEndStartsOver(t *testing.T) {
 	follower, published := newTestFollower(t, always(runner))
 	follower.Follow("machine", accessLog)
 	runner.waitOpened(t)
+	_, _ = io.WriteString(runner.writer(0), "one\ntwo\n")
+	waitFor(t, "two lines", func() bool { return len(published.lines()) == 2 })
 	_ = runner.writer(0).Close()
 	waitFor(t, "the end", func() bool { return published.last().State == StateEnded })
+	firstRun := published.last().Run
 
 	follower.Follow("machine", accessLog)
 	runner.waitOpened(t)
 	waitFor(t, "live again", func() bool { return published.last().State == StateLive })
+	_, _ = io.WriteString(runner.writer(1), "three\n")
+	waitFor(t, "the new line", func() bool { return len(published.lines()) == 3 })
+
+	again := published.last()
+	if again.Run == firstRun || again.First != 0 {
+		t.Errorf("second follow: run %d first %d; want a new run starting at 0 (first run %d)", again.Run, again.First, firstRun)
+	}
+	if snapshot, _ := follower.Snapshot("machine"); snapshot.Run != again.Run || len(snapshot.Lines) != 1 {
+		t.Errorf("snapshot %+v", snapshot)
+	}
 }
 
 func TestStopEndsTheStreamQuietly(t *testing.T) {

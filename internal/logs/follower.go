@@ -31,14 +31,14 @@ const (
 )
 
 var messages = map[string]string{
-	StateEnded:         "the log command ended",
-	StateNeedsPassword: "sudo asked for a password; allow this command without one (NOPASSWD) or turn off Read with sudo",
-	StateNoCommands:    "this connection kind cannot run commands; use SSM-SSH for logs",
+	StateEnded:      "the log command ended",
+	StateNoCommands: "this connection kind cannot run commands; use SSM-SSH for logs",
 }
 
 type Update struct {
 	ConnectionID string  `json:"connectionId"`
 	SourceID     string  `json:"sourceId"`
+	Run          int64   `json:"run"`
 	State        string  `json:"state"`
 	Message      string  `json:"message"`
 	First        int64   `json:"first"`
@@ -59,12 +59,14 @@ type Follower struct {
 
 	mutex    sync.Mutex
 	machines map[string]*following
+	runs     int64
 	closed   bool
 	running  sync.WaitGroup
 }
 
 type following struct {
 	source  store.LogSource
+	run     int64
 	cancel  context.CancelFunc
 	ended   chan struct{}
 	state   string
@@ -108,9 +110,11 @@ func (follower *Follower) Follow(connectionID string, source store.LogSource) {
 		existing.cancel()
 	}
 
+	follower.runs++
 	ctx, cancel := context.WithCancel(context.Background())
 	current := &following{
 		source:      source,
+		run:         follower.runs,
 		cancel:      cancel,
 		ended:       make(chan struct{}),
 		state:       StateStarting,
@@ -158,6 +162,7 @@ func (follower *Follower) Snapshot(connectionID string) (Update, bool) {
 	return Update{
 		ConnectionID: connectionID,
 		SourceID:     current.source.ID,
+		Run:          current.run,
 		State:        current.state,
 		Message:      current.message,
 		First:        current.next - int64(len(lines)),
@@ -220,19 +225,21 @@ func (follower *Follower) read(ctx context.Context, connectionID string, current
 
 	reader := bufio.NewReaderSize(stream, readBuffer)
 	first := true
+	last := ""
 	for {
 		text, err := readLine(reader)
 		if text != "" || err == nil {
 			if first && current.source.UseSudo && remote.IsSudoPasswordRequired([]byte(text)) {
-				follower.finish(current, StateNeedsPassword, "")
+				follower.finish(current, StateNeedsPassword, needsPasswordMessage(current.source.Kind))
 				return
 			}
 			first = false
+			last = text
 			follower.add(current, Classify(text))
 		}
 		if err != nil {
 			if ctx.Err() == nil {
-				follower.finish(current, StateEnded, "")
+				follower.finish(current, StateEnded, explainFailure(current.source, last))
 			}
 			return
 		}
@@ -338,6 +345,7 @@ func (follower *Follower) flush(connectionID string, current *following) {
 	update := Update{
 		ConnectionID: connectionID,
 		SourceID:     current.source.ID,
+		Run:          current.run,
 		State:        current.state,
 		Message:      current.message,
 		First:        current.next,

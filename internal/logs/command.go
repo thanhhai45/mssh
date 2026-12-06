@@ -50,3 +50,16 @@ func Command(source store.LogSource, follow bool) (string, error) {
 	}
 	return "sh -c " + remote.Quote("exec "+shown+" 2>&1"), nil
 }
+
+func needsPasswordMessage(kind store.LogSourceKind) string {
+	group, warning := "adm", ""
+	switch kind {
+	case store.LogSourceSystemd:
+		group = "systemd-journal"
+	case store.LogSourceDocker:
+		group, warning = "docker", " (members of docker are as powerful as root)"
+	}
+	return "sudo wants a password, and mssh never types one. To read without sudo, add your user to the " +
+		group + " group" + warning + " with: sudo usermod -aG " + group + " $USER, then reconnect and turn off " +
+		"Read with sudo. Or let this command run without a password (NOPASSWD in /etc/sudoers.d)."
+}

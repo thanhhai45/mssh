@@ -158,6 +158,10 @@ export function PreviewAWSFromShell() {
   return window['go']['main']['App']['PreviewAWSFromShell']();
 }
 
+export function PreviewLogSource(arg1, arg2) {
+  return window['go']['main']['App']['PreviewLogSource'](arg1, arg2);
+}
+
 export function ProbeOf(arg1) {
   return window['go']['main']['App']['ProbeOf'](arg1);
 }

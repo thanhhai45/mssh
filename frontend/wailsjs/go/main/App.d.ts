@@ -87,6 +87,8 @@ export function ParseSSHCommand(arg1:string):Promise<store.ParsedSSHCommand>;
 
 export function PreviewAWSFromShell():Promise<transport.AWSShellPreview>;
 
+export function PreviewLogSource(arg1:string,arg2:store.LogSourceInput):Promise<logs.Preview>;
+
 export function ProbeOf(arg1:string):Promise<probe.Report>;
 
 export function ReorderWorkspaces(arg1:Array<string>):Promise<void>;

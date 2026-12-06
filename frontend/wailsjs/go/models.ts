@@ -113,9 +113,44 @@ export namespace logs {
 	        this.markEnd = source["markEnd"];
 	    }
 	}
+	export class Preview {
+	    state: string;
+	    message: string;
+	    lines: Line[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Preview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.state = source["state"];
+	        this.message = source["message"];
+	        this.lines = this.convertValues(source["lines"], Line);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class Update {
 	    connectionId: string;
 	    sourceId: string;
+	    run: number;
 	    state: string;
 	    message: string;
 	    first: number;
@@ -133,6 +168,7 @@ export namespace logs {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.connectionId = source["connectionId"];
 	        this.sourceId = source["sourceId"];
+	        this.run = source["run"];
 	        this.state = source["state"];
 	        this.message = source["message"];
 	        this.first = source["first"];

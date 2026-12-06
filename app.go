@@ -836,7 +836,9 @@ func (app *App) UpdateLogSource(id string, input store.LogSourceInput) (store.Lo
 	if err != nil {
 		return store.LogSource{}, err
 	}
-	if followed, found := app.logs.SourceOf(updated.ConnectionID); found && followed.ID == id {
+	followed, found := app.logs.SourceOf(updated.ConnectionID)
+	sameCommand := followed.Kind == updated.Kind && followed.Target == updated.Target && followed.UseSudo == updated.UseSudo
+	if found && followed.ID == id && !sameCommand {
 		app.logs.Follow(updated.ConnectionID, updated)
 	}
 	return updated, nil
@@ -857,7 +859,15 @@ func (app *App) DeleteLogSource(id string) error {
 }
 
 func (app *App) LogSourceCommand(input store.LogSourceInput) (string, error) {
-	return logs.Shown(store.LogSource{Kind: input.Kind, Target: strings.TrimSpace(input.Target), UseSudo: input.UseSudo}, true)
+	normalized, err := input.Normalized()
+	if err != nil {
+		return "", err
+	}
+	return logs.Shown(store.LogSource{Kind: normalized.Kind, Target: normalized.Target, UseSudo: normalized.UseSudo}, true)
+}
+
+func (app *App) PreviewLogSource(connectionID string, input store.LogSourceInput) logs.Preview {
+	return logs.PreviewInput(app.appContext, app.sessions.RunnerFor, connectionID, input)
 }
 
 func (app *App) FollowLogSource(connectionID string, sourceID string) (logs.Update, error) {

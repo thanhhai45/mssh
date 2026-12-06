@@ -64,6 +64,8 @@ export type LogLevel = 'err' | 'warn' | 'info';
 export type LogLine = Omit<logs.Line, 'level'> & {level: LogLevel};
 export type LogsState = 'starting' | 'live' | 'ended' | 'needs-password' | 'no-commands' | 'failed';
 export type LogsUpdate = Omit<logs.Update, 'state' | 'lines' | 'convertValues'> & {state: LogsState; lines: LogLine[]};
+export type LogPreviewState = 'ready' | 'invalid' | 'needs-password' | 'no-commands' | 'failed';
+export type LogPreview = {state: LogPreviewState; message: string; lines: LogLine[]};
 export type AWSCredentialsSource = 'cli' | 'stored';
 
 /** Go sends these as plain strings. These are the sets it actually accepts. */
@@ -317,6 +319,8 @@ export const api = {
     App.UpdateLogSource(id, input) as Promise<LogSource>,
   deleteLogSource: (id: string): Promise<void> => App.DeleteLogSource(id),
   logSourceCommand: (input: LogSourceInput): Promise<string> => App.LogSourceCommand(input),
+  previewLogSource: (connectionId: string, input: LogSourceInput): Promise<LogPreview> =>
+    App.PreviewLogSource(connectionId, input) as unknown as Promise<LogPreview>,
   followLogSource: (connectionId: string, sourceId: string): Promise<LogsUpdate> =>
     App.FollowLogSource(connectionId, sourceId) as unknown as Promise<LogsUpdate>,
   logsOf: (connectionId: string): Promise<LogsUpdate | null> =>
