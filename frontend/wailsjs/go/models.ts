@@ -93,6 +93,77 @@ export namespace files {
 
 }
 
+export namespace logs {
+	
+	export class Line {
+	    text: string;
+	    level: string;
+	    markStart?: number;
+	    markEnd?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Line(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.text = source["text"];
+	        this.level = source["level"];
+	        this.markStart = source["markStart"];
+	        this.markEnd = source["markEnd"];
+	    }
+	}
+	export class Update {
+	    connectionId: string;
+	    sourceId: string;
+	    state: string;
+	    message: string;
+	    first: number;
+	    lines: Line[];
+	    dropped: number;
+	    perSecond: number;
+	    errors: number;
+	    warnings: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Update(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.connectionId = source["connectionId"];
+	        this.sourceId = source["sourceId"];
+	        this.state = source["state"];
+	        this.message = source["message"];
+	        this.first = source["first"];
+	        this.lines = this.convertValues(source["lines"], Line);
+	        this.dropped = source["dropped"];
+	        this.perSecond = source["perSecond"];
+	        this.errors = source["errors"];
+	        this.warnings = source["warnings"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace main {
 	
 	export class MachineMetrics {
@@ -538,6 +609,54 @@ export namespace store {
 	        this.awsRegion = source["awsRegion"];
 	        this.extra = source["extra"];
 	        this.color = source["color"];
+	    }
+	}
+	export class LogSource {
+	    id: string;
+	    connectionId: string;
+	    name: string;
+	    kind: string;
+	    target: string;
+	    useSudo: boolean;
+	    highlight: boolean;
+	    position: number;
+	    createdAt: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new LogSource(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.connectionId = source["connectionId"];
+	        this.name = source["name"];
+	        this.kind = source["kind"];
+	        this.target = source["target"];
+	        this.useSudo = source["useSudo"];
+	        this.highlight = source["highlight"];
+	        this.position = source["position"];
+	        this.createdAt = source["createdAt"];
+	    }
+	}
+	export class LogSourceInput {
+	    name: string;
+	    kind: string;
+	    target: string;
+	    useSudo: boolean;
+	    highlight: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new LogSourceInput(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.kind = source["kind"];
+	        this.target = source["target"];
+	        this.useSudo = source["useSudo"];
+	        this.highlight = source["highlight"];
 	    }
 	}
 	export class ParsedSSHCommand {

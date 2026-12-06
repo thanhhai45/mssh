@@ -3,6 +3,7 @@
 import {store} from '../models';
 import {metrics} from '../models';
 import {files} from '../models';
+import {logs} from '../models';
 import {transport} from '../models';
 import {main} from '../models';
 import {session} from '../models';
@@ -12,17 +13,23 @@ export function CancelTransfer(arg1:string):Promise<void>;
 
 export function CheckSSMTools():Promise<void>;
 
+export function ClearLogs(arg1:string):Promise<void>;
+
 export function ClearWorkspaceAWSSecret(arg1:string):Promise<void>;
 
 export function ConnectSession(arg1:string,arg2:string,arg3:number,arg4:number):Promise<string>;
 
 export function CreateConnection(arg1:string,arg2:store.ConnectionInput):Promise<store.Connection>;
 
+export function CreateLogSource(arg1:string,arg2:store.LogSourceInput):Promise<store.LogSource>;
+
 export function CreateWorkspace(arg1:store.WorkspaceInput):Promise<store.Workspace>;
 
 export function DeleteConnection(arg1:string):Promise<void>;
 
 export function DeleteConnectionPassword(arg1:string):Promise<void>;
+
+export function DeleteLogSource(arg1:string):Promise<void>;
 
 export function DeleteSetting(arg1:string):Promise<void>;
 
@@ -35,6 +42,8 @@ export function DiskForecast(arg1:string):Promise<metrics.Forecast>;
 export function DownloadFile(arg1:string,arg2:string):Promise<files.Transfer>;
 
 export function ExportSessionLog(arg1:store.SessionLogFilter,arg2:string):Promise<string>;
+
+export function FollowLogSource(arg1:string,arg2:string):Promise<logs.Update>;
 
 export function GetAllSettings():Promise<Record<string, string>>;
 
@@ -52,6 +61,8 @@ export function ImportAWSFromShell(arg1:string):Promise<void>;
 
 export function ListConnections(arg1:string):Promise<Array<store.Connection>>;
 
+export function ListLogSources(arg1:string):Promise<Array<store.LogSource>>;
+
 export function ListRemoteDirectory(arg1:string,arg2:string):Promise<files.Listing>;
 
 export function ListSessionLog(arg1:store.SessionLogFilter):Promise<Array<store.SessionLogEntry>>;
@@ -59,6 +70,10 @@ export function ListSessionLog(arg1:store.SessionLogFilter):Promise<Array<store.
 export function ListTransfers():Promise<Array<files.Transfer>>;
 
 export function ListWorkspaces():Promise<Array<store.Workspace>>;
+
+export function LogSourceCommand(arg1:store.LogSourceInput):Promise<string>;
+
+export function LogsOf(arg1:string):Promise<logs.Update>;
 
 export function MetricsHistory(arg1:string,arg2:number):Promise<Array<metrics.Point>>;
 
@@ -86,11 +101,15 @@ export function SetSetting(arg1:string,arg2:string):Promise<void>;
 
 export function SetWorkspaceAWSSecret(arg1:string,arg2:string,arg3:string):Promise<void>;
 
+export function StopLogs(arg1:string):Promise<void>;
+
 export function TopProcesses(arg1:string):Promise<Array<metrics.Process>>;
 
 export function TrustHostKey(arg1:string):Promise<void>;
 
 export function UpdateConnection(arg1:string,arg2:store.ConnectionInput):Promise<store.Connection>;
+
+export function UpdateLogSource(arg1:string,arg2:store.LogSourceInput):Promise<store.LogSource>;
 
 export function UpdateWorkspace(arg1:string,arg2:store.WorkspaceInput):Promise<store.Workspace>;
 

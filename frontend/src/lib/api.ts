@@ -1,6 +1,6 @@
 import * as App from '../../wailsjs/go/main/App';
 import {EventsOn} from '../../wailsjs/runtime/runtime';
-import type {files, metrics, probe, session, store, transport} from '../../wailsjs/go/models';
+import type {files, logs, metrics, probe, session, store, transport} from '../../wailsjs/go/models';
 import {asSessionId, type SessionId} from './ids';
 
 /* ---------------- Types ---------------- */
@@ -57,6 +57,13 @@ export type ProbeReport = {
   probedAt: string;
 };
 /** Where a workspace's AWS credentials come from. Must match store.AWSCredentials* in Go. */
+export type LogSourceKind = 'file' | 'systemd' | 'docker';
+export type LogSource = Omit<store.LogSource, 'kind'> & {kind: LogSourceKind};
+export type LogSourceInput = Omit<store.LogSourceInput, 'kind'> & {kind: LogSourceKind};
+export type LogLevel = 'err' | 'warn' | 'info';
+export type LogLine = Omit<logs.Line, 'level'> & {level: LogLevel};
+export type LogsState = 'starting' | 'live' | 'ended' | 'needs-password' | 'no-commands' | 'failed';
+export type LogsUpdate = Omit<logs.Update, 'state' | 'lines' | 'convertValues'> & {state: LogsState; lines: LogLine[]};
 export type AWSCredentialsSource = 'cli' | 'stored';
 
 /** Go sends these as plain strings. These are the sets it actually accepts. */
@@ -302,6 +309,21 @@ export const api = {
   diskForecast: (connectionId: string): Promise<DiskForecast | null> =>
     App.DiskForecast(connectionId) as Promise<DiskForecast | null>,
 
+  listLogSources: (connectionId: string): Promise<LogSource[]> =>
+    App.ListLogSources(connectionId) as Promise<LogSource[]>,
+  createLogSource: (connectionId: string, input: LogSourceInput): Promise<LogSource> =>
+    App.CreateLogSource(connectionId, input) as Promise<LogSource>,
+  updateLogSource: (id: string, input: LogSourceInput): Promise<LogSource> =>
+    App.UpdateLogSource(id, input) as Promise<LogSource>,
+  deleteLogSource: (id: string): Promise<void> => App.DeleteLogSource(id),
+  logSourceCommand: (input: LogSourceInput): Promise<string> => App.LogSourceCommand(input),
+  followLogSource: (connectionId: string, sourceId: string): Promise<LogsUpdate> =>
+    App.FollowLogSource(connectionId, sourceId) as unknown as Promise<LogsUpdate>,
+  logsOf: (connectionId: string): Promise<LogsUpdate | null> =>
+    App.LogsOf(connectionId) as unknown as Promise<LogsUpdate | null>,
+  stopLogs: (connectionId: string): Promise<void> => App.StopLogs(connectionId),
+  clearLogs: (connectionId: string): Promise<void> => App.ClearLogs(connectionId),
+
   getAllSettings: ():Promise<Record<string, string>> => App.GetAllSettings(),
   setSetting: (key: string, value: string): Promise<void> => App.SetSetting(key, value),
   deleteSetting: (key: string): Promise<void> => App.DeleteSetting(key)
@@ -336,6 +358,10 @@ export function onMetrics(connectionId: string, handler: (update: MetricsUpdate)
 
 export function onProbe(connectionId: string, handler: (report: ProbeReport) => void): () => void {
   return EventsOn('probe:' + connectionId, handler);
+}
+
+export function onLogs(connectionId: string, handler: (update: LogsUpdate) => void): () => void {
+  return EventsOn('logs:' + connectionId, handler);
 }
 
 /** Wails rejects with a bare string, not an Error. Normalise it for the UI. */

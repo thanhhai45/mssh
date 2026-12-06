@@ -405,6 +405,23 @@ func TestFollowingTheSameSourceAgainKeepsTheStream(t *testing.T) {
 	}
 }
 
+func TestSourceOfSaysWhatIsFollowed(t *testing.T) {
+	runner := newFakeRunner()
+	follower, _ := newTestFollower(t, always(runner))
+	if _, found := follower.SourceOf("machine"); found {
+		t.Fatal("a source before Follow")
+	}
+	follower.Follow("machine", accessLog)
+	runner.waitOpened(t)
+	if source, found := follower.SourceOf("machine"); !found || source != accessLog {
+		t.Errorf("SourceOf = %+v, %v", source, found)
+	}
+	follower.Stop("machine")
+	if _, found := follower.SourceOf("machine"); found {
+		t.Error("a source after Stop")
+	}
+}
+
 func TestFollowingAnotherSourceReplacesTheStream(t *testing.T) {
 	runner := newFakeRunner()
 	follower, published := newTestFollower(t, always(runner))

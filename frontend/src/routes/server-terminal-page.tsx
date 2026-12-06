@@ -3,6 +3,7 @@ import {useParams, useSearch} from '@tanstack/react-router'
 import {Eraser, FolderOpen, Plug, PlugZap, Plus, Search, X} from 'lucide-react'
 
 import {FilesDrawer} from '@/components/files-drawer'
+import {LogsTab} from '@/components/logs/logs-tab'
 import {HostKeyDialog} from '@/components/host-key-dialog'
 import {MachineHeader} from '@/components/machine/machine-header'
 import {MetricsBar} from '@/components/machine/metrics-bar'
@@ -23,6 +24,7 @@ import {
     type HostKeyPrompt,
 } from '@/lib/api'
 import {accentValue} from '@/lib/colors'
+import {useLogs} from '@/lib/logs-store'
 import {useMetrics} from '@/lib/metrics-store'
 import {useSessionStatus} from '@/lib/session-status-store'
 import {isShortcut, label} from '@/lib/shortcuts'
@@ -85,6 +87,7 @@ export function ServerTerminalPage() {
     // a side effect of navigating here, which is why it belongs in an effect.
     const connectionId = connection?.id
     const metrics = useMetrics(connectionId)
+    const logs = useLogs(connectionId)
     const tabCount = tabs.length
     useEffect(() => {
         if (!connectionId || tabCount > 0) return
@@ -253,7 +256,7 @@ export function ServerTerminalPage() {
                     </Button>
                 )}
             >
-                <SubNav current={tab}/>
+                <SubNav current={tab} badges={{logs: {count: logs.unseenErrors, tone: 'bad'}}}/>
             </MachineHeader>
 
             {showNotice && (
@@ -365,6 +368,15 @@ export function ServerTerminalPage() {
                 </div>
             ) : tab === 'server' ? (
                 <ServerTab connectionId={connection.id} connected={machineConnected} kind={connection.kind} metrics={metrics}/>
+            ) : tab === 'logs' ? (
+                <LogsTab
+                    key={connection.id}
+                    connectionId={connection.id}
+                    connectionName={connection.name}
+                    connected={machineConnected}
+                    kind={connection.kind}
+                    logs={logs}
+                />
             ) : (
                 <TabPlaceholder tab={tab}/>
             )}

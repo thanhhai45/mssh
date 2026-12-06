@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"mssh/internal/files"
+	"mssh/internal/logs"
 	"mssh/internal/metrics"
 	"mssh/internal/probe"
 	"mssh/internal/secrets"
@@ -44,6 +45,7 @@ type App struct {
 
 	metrics *metrics.Collector
 	probes  *probe.Prober
+	logs    *logs.Follower
 }
 
 type MachineMetrics struct {
@@ -62,6 +64,7 @@ func NewApp(dataStore *store.Store, vault secrets.Vault, sessions *session.Manag
 	app.transfers = files.NewTransfers(app.emitTransfer)
 	app.metrics = metrics.NewCollector(sessions.RunnerFor, app.emitMetrics, app.keepMinute)
 	app.probes = probe.NewProber(sessions.RunnerFor, app.emitProbe)
+	app.logs = logs.NewFollower(sessions.RunnerFor, app.emitLogs)
 	return app
 }
 
@@ -85,6 +88,7 @@ func (app *App) shutdown(shutdownContext context.Context) {
 	// Transfers first: removing a partial upload needs its session still open.
 	app.metrics.StopAll()
 	app.probes.StopAll()
+	app.logs.StopAll()
 	app.transfers.CancelAll()
 	app.sessions.CloseAll()
 }
@@ -165,6 +169,7 @@ func (app *App) DeleteConnection(id string) error {
 	app.stopTransfersOfConnection(id)
 	app.sessions.CloseConnection(id)
 	app.probes.Forget(id)
+	app.logs.Stop(id)
 	return nil
 }
 
@@ -816,4 +821,74 @@ func (app *App) TopProcesses(connectionID string) ([]metrics.Process, error) {
 		return nil, err
 	}
 	return metrics.ParseProcesses(stdout), nil
+}
+
+func (app *App) ListLogSources(connectionID string) ([]store.LogSource, error) {
+	return app.store.ListLogSources(connectionID)
+}
+
+func (app *App) CreateLogSource(connectionID string, input store.LogSourceInput) (store.LogSource, error) {
+	return app.store.CreateLogSource(connectionID, input)
+}
+
+func (app *App) UpdateLogSource(id string, input store.LogSourceInput) (store.LogSource, error) {
+	updated, err := app.store.UpdateLogSource(id, input)
+	if err != nil {
+		return store.LogSource{}, err
+	}
+	if followed, found := app.logs.SourceOf(updated.ConnectionID); found && followed.ID == id {
+		app.logs.Follow(updated.ConnectionID, updated)
+	}
+	return updated, nil
+}
+
+func (app *App) DeleteLogSource(id string) error {
+	source, err := app.store.GetLogSource(id)
+	if err != nil {
+		return err
+	}
+	if err := app.store.DeleteLogSource(id); err != nil {
+		return err
+	}
+	if followed, found := app.logs.SourceOf(source.ConnectionID); found && followed.ID == id {
+		app.logs.Stop(source.ConnectionID)
+	}
+	return nil
+}
+
+func (app *App) LogSourceCommand(input store.LogSourceInput) (string, error) {
+	return logs.Shown(store.LogSource{Kind: input.Kind, Target: strings.TrimSpace(input.Target), UseSudo: input.UseSudo}, true)
+}
+
+func (app *App) FollowLogSource(connectionID string, sourceID string) (logs.Update, error) {
+	source, err := app.store.GetLogSource(sourceID)
+	if err != nil {
+		return logs.Update{}, err
+	}
+	if source.ConnectionID != connectionID {
+		return logs.Update{}, fmt.Errorf("log source %s belongs to another connection", sourceID)
+	}
+	app.logs.Follow(connectionID, source)
+	snapshot, _ := app.logs.Snapshot(connectionID)
+	return snapshot, nil
+}
+
+func (app *App) LogsOf(connectionID string) *logs.Update {
+	snapshot, found := app.logs.Snapshot(connectionID)
+	if !found {
+		return nil
+	}
+	return &snapshot
+}
+
+func (app *App) StopLogs(connectionID string) {
+	app.logs.Stop(connectionID)
+}
+
+func (app *App) ClearLogs(connectionID string) {
+	app.logs.Clear(connectionID)
+}
+
+func (app *App) emitLogs(update logs.Update) {
+	runtime.EventsEmit(app.appContext, "logs:"+update.ConnectionID, update)
 }

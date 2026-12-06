@@ -10,6 +10,10 @@ export function CheckSSMTools() {
   return window['go']['main']['App']['CheckSSMTools']();
 }
 
+export function ClearLogs(arg1) {
+  return window['go']['main']['App']['ClearLogs'](arg1);
+}
+
 export function ClearWorkspaceAWSSecret(arg1) {
   return window['go']['main']['App']['ClearWorkspaceAWSSecret'](arg1);
 }
@@ -22,6 +26,10 @@ export function CreateConnection(arg1, arg2) {
   return window['go']['main']['App']['CreateConnection'](arg1, arg2);
 }
 
+export function CreateLogSource(arg1, arg2) {
+  return window['go']['main']['App']['CreateLogSource'](arg1, arg2);
+}
+
 export function CreateWorkspace(arg1) {
   return window['go']['main']['App']['CreateWorkspace'](arg1);
 }
@@ -32,6 +40,10 @@ export function DeleteConnection(arg1) {
 
 export function DeleteConnectionPassword(arg1) {
   return window['go']['main']['App']['DeleteConnectionPassword'](arg1);
+}
+
+export function DeleteLogSource(arg1) {
+  return window['go']['main']['App']['DeleteLogSource'](arg1);
 }
 
 export function DeleteSetting(arg1) {
@@ -56,6 +68,10 @@ export function DownloadFile(arg1, arg2) {
 
 export function ExportSessionLog(arg1, arg2) {
   return window['go']['main']['App']['ExportSessionLog'](arg1, arg2);
+}
+
+export function FollowLogSource(arg1, arg2) {
+  return window['go']['main']['App']['FollowLogSource'](arg1, arg2);
 }
 
 export function GetAllSettings() {
@@ -90,6 +106,10 @@ export function ListConnections(arg1) {
   return window['go']['main']['App']['ListConnections'](arg1);
 }
 
+export function ListLogSources(arg1) {
+  return window['go']['main']['App']['ListLogSources'](arg1);
+}
+
 export function ListRemoteDirectory(arg1, arg2) {
   return window['go']['main']['App']['ListRemoteDirectory'](arg1, arg2);
 }
@@ -104,6 +124,14 @@ export function ListTransfers() {
 
 export function ListWorkspaces() {
   return window['go']['main']['App']['ListWorkspaces']();
+}
+
+export function LogSourceCommand(arg1) {
+  return window['go']['main']['App']['LogSourceCommand'](arg1);
+}
+
+export function LogsOf(arg1) {
+  return window['go']['main']['App']['LogsOf'](arg1);
 }
 
 export function MetricsHistory(arg1, arg2) {
@@ -158,6 +186,10 @@ export function SetWorkspaceAWSSecret(arg1, arg2, arg3) {
   return window['go']['main']['App']['SetWorkspaceAWSSecret'](arg1, arg2, arg3);
 }
 
+export function StopLogs(arg1) {
+  return window['go']['main']['App']['StopLogs'](arg1);
+}
+
 export function TopProcesses(arg1) {
   return window['go']['main']['App']['TopProcesses'](arg1);
 }
@@ -168,6 +200,10 @@ export function TrustHostKey(arg1) {
 
 export function UpdateConnection(arg1, arg2) {
   return window['go']['main']['App']['UpdateConnection'](arg1, arg2);
+}
+
+export function UpdateLogSource(arg1, arg2) {
+  return window['go']['main']['App']['UpdateLogSource'](arg1, arg2);
 }
 
 export function UpdateWorkspace(arg1, arg2) {

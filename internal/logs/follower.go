@@ -168,6 +168,17 @@ func (follower *Follower) Snapshot(connectionID string) (Update, bool) {
 	}, true
 }
 
+func (follower *Follower) SourceOf(connectionID string) (store.LogSource, bool) {
+	follower.mutex.Lock()
+	defer follower.mutex.Unlock()
+
+	current := follower.machines[connectionID]
+	if current == nil {
+		return store.LogSource{}, false
+	}
+	return current.source, true
+}
+
 func (follower *Follower) Clear(connectionID string) {
 	follower.mutex.Lock()
 	defer follower.mutex.Unlock()
