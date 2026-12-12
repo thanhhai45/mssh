@@ -1,4 +1,4 @@
-export const MACHINE_TABS = ['terminal', 'server', 'logs', 'files', 'docker', 'setup'] as const
+export const MACHINE_TABS = ['terminal', 'server', 'logs', 'docker', 'setup'] as const
 
 export type MachineTab = (typeof MACHINE_TABS)[number]
 
@@ -6,7 +6,6 @@ export const MACHINE_TAB_LABEL: Record<MachineTab, string> = {
     terminal: 'Terminal',
     server: 'Server',
     logs: 'Logs',
-    files: 'Files',
     docker: 'Docker',
     setup: 'Setup',
 }

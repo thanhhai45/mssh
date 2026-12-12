@@ -1,7 +1,6 @@
 import {MACHINE_TAB_LABEL, type MachineTab} from '@/lib/machine-tabs'
 
 const ARRIVES_IN: Record<Exclude<MachineTab, 'terminal' | 'server' | 'logs'>, string> = {
-    files: 'Browse, edit and fix files in place — phase 3c. Until then, Files in the terminal toolbar opens the drawer.',
     docker: 'Containers, their stats and logs — phase 3d.',
     setup: 'Install runtimes and services on a fresh server — phase 3e.',
 }

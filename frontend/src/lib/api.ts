@@ -300,6 +300,10 @@ export const api = {
   cancelTransfer: (id: string): Promise<void> => App.CancelTransfer(id),
   /** Every transfer of this run, newest first: to rebuild the list after a reload. */
   listTransfers: (): Promise<Transfer[]> => App.ListTransfers() as Promise<Transfer[]>,
+  createRemoteFile: (sessionId: SessionId, dir: string, name: string): Promise<RemoteEntry> =>
+    App.CreateRemoteFile(sessionId, dir, name),
+  deleteRemoteFile: (sessionId: SessionId, remotePath: string): Promise<void> =>
+    App.DeleteRemoteFile(sessionId, remotePath),
 
   metricsOf: (connectionId: string): Promise<MachineMetricsView> =>
     App.MetricsOf(connectionId) as unknown as Promise<MachineMetricsView>,
@@ -366,6 +370,27 @@ export function onProbe(connectionId: string, handler: (report: ProbeReport) => 
 
 export function onLogs(connectionId: string, handler: (update: LogsUpdate) => void): () => void {
   return EventsOn('logs:' + connectionId, handler);
+}
+
+export type RemoteFileFailure = {
+  kind: 'permission' | 'exists' | 'directory' | 'notFound' | 'badName' | 'other';
+  detail: string;
+};
+
+const REMOTE_FILE_FAILURES: [string, RemoteFileFailure['kind']][] = [
+  ['permission denied: ', 'permission'],
+  ['already exists: ', 'exists'],
+  ['is a directory: ', 'directory'],
+  ['not found: ', 'notFound'],
+  ['bad file name: ', 'badName'],
+];
+
+export function remoteFileFailure(err: unknown): RemoteFileFailure {
+  const message = errorMessage(err);
+  for (const [prefix, kind] of REMOTE_FILE_FAILURES) {
+    if (message.startsWith(prefix)) return {kind, detail: message.slice(prefix.length)};
+  }
+  return {kind: 'other', detail: message};
 }
 
 /** Wails rejects with a bare string, not an Error. Normalise it for the UI. */

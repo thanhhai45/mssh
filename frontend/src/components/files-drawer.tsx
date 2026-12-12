@@ -5,14 +5,18 @@ import {
     CornerLeftUp,
     Download,
     File,
+    FilePlus,
     FileSymlink,
     Folder,
     FolderSymlink,
     RefreshCw,
+    Trash2,
     Upload,
     X,
 } from 'lucide-react'
 
+import {DeleteRemoteFileDialog} from '@/components/files/delete-remote-file-dialog'
+import {NewFileRow} from '@/components/files/new-file-row'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
 import {Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle} from '@/components/ui/sheet'
@@ -65,6 +69,11 @@ export function FilesDrawer({open, onOpenChange, onClosed, connectionName, kind,
                     // return to when ⌘E opened the drawer.
                     event.preventDefault()
                     onClosed()
+                }}
+                onEscapeKeyDown={(event) => {
+                    if (event.target instanceof Element && event.target.closest('[data-keeps-escape]')) {
+                        event.preventDefault()
+                    }
                 }}
             >
                 <SheetHeader className="border-b">
@@ -129,6 +138,16 @@ function Browser({sessionId, initialPath, remember}: {
     // loads, and when that fails: an error should not leave the user with nothing.
     const [shown, setShown] = useState<RemoteListing | null>(null)
     const [actionError, setActionError] = useState<string | null>(null)
+    const [info, setInfo] = useState<string | null>(null)
+    const [creatingIn, setCreatingIn] = useState<string | null>(null)
+    const [highlighted, setHighlighted] = useState<string | null>(null)
+    const [deleting, setDeleting] = useState<RemoteEntry | null>(null)
+
+    useEffect(() => {
+        if (!highlighted) return
+        const timer = window.setTimeout(() => setHighlighted(null), 2000)
+        return () => window.clearTimeout(timer)
+    }, [highlighted])
 
     const key = `${path}\n${reloads}`
     useEffect(() => {
@@ -189,6 +208,17 @@ function Browser({sessionId, initialPath, remember}: {
         }
     }
 
+    function startNewFile() {
+        if (!shown) return
+        setActionError(null)
+        setInfo(null)
+        setCreatingIn(shown.path)
+    }
+
+    function reload() {
+        setReloads((count) => count + 1)
+    }
+
     const transfers = transfersOf(sessionId)
     const notice = actionError ?? error
 
@@ -233,6 +263,16 @@ function Browser({sessionId, initialPath, remember}: {
                 <Button
                     variant="outline"
                     size="sm"
+                    title={shown ? `New empty file in ${shown.path}` : undefined}
+                    onClick={startNewFile}
+                    disabled={!shown}
+                >
+                    <FilePlus/>
+                    New file
+                </Button>
+                <Button
+                    variant="outline"
+                    size="sm"
                     title={shown ? `Upload to ${shown.path}` : undefined}
                     onClick={() => void upload()}
                     disabled={!shown}
@@ -258,8 +298,34 @@ function Browser({sessionId, initialPath, remember}: {
                 </div>
             )}
 
+            {info && (
+                <div className="flex items-start gap-2 border-b p-3 text-sm text-muted-foreground">
+                    <p className="min-w-0 flex-1">{info}</p>
+                    <button
+                        type="button"
+                        onClick={() => setInfo(null)}
+                        className="shrink-0 rounded p-0.5 hover:bg-accent"
+                        title="Dismiss"
+                    >
+                        <X className="size-4"/>
+                    </button>
+                </div>
+            )}
+
             <ul className="min-h-0 flex-1 overflow-y-auto py-1">
-                {shown && shown.entries.length === 0 && (
+                {shown && creatingIn === shown.path && (
+                    <NewFileRow
+                        sessionId={sessionId}
+                        dir={shown.path}
+                        onCancel={() => setCreatingIn(null)}
+                        onCreated={(entry) => {
+                            setCreatingIn(null)
+                            setHighlighted(entry.path)
+                            reload()
+                        }}
+                    />
+                )}
+                {shown && shown.entries.length === 0 && creatingIn !== shown.path && (
                     <li className="px-4 py-6 text-center text-sm text-muted-foreground">This directory is empty.</li>
                 )}
                 {shown?.entries.map((entry) => (
@@ -268,9 +334,31 @@ function Browser({sessionId, initialPath, remember}: {
                         entry={entry}
                         onOpen={() => setPath(entry.path)}
                         onDownload={() => void download(entry)}
+                        onDelete={() => {
+                            setInfo(null)
+                            setDeleting(entry)
+                        }}
+                        highlighted={highlighted === entry.path}
                     />
                 ))}
             </ul>
+
+            {deleting && (
+                <DeleteRemoteFileDialog
+                    sessionId={sessionId}
+                    entry={deleting}
+                    onCancel={() => setDeleting(null)}
+                    onDeleted={() => {
+                        setDeleting(null)
+                        reload()
+                    }}
+                    onGone={() => {
+                        setInfo(`${deleting.name} is no longer there.`)
+                        setDeleting(null)
+                        reload()
+                    }}
+                />
+            )}
 
             {transfers.length > 0 && (
                 <div className="flex max-h-[40%] flex-col border-t">
@@ -293,10 +381,12 @@ function Browser({sessionId, initialPath, remember}: {
     )
 }
 
-function EntryRow({entry, onOpen, onDownload}: {
+function EntryRow({entry, onOpen, onDownload, onDelete, highlighted}: {
     entry: RemoteEntry
     onOpen: () => void
     onDownload: () => void
+    onDelete: () => void
+    highlighted: boolean
 }) {
     const Icon = entry.isDir
         ? (entry.isLink ? FolderSymlink : Folder)
@@ -313,7 +403,10 @@ function EntryRow({entry, onOpen, onDownload}: {
             <span className="w-16 shrink-0 text-right text-xs text-muted-foreground">{relativeTime(entry.modifiedAt)}</span>
         </>
     )
-    const row = 'flex w-full items-center gap-2 px-4 py-1.5 text-left text-sm'
+    const row = cn(
+        'flex w-full items-center gap-2 px-4 py-1.5 text-left text-sm transition-colors duration-500',
+        highlighted && 'bg-ok/15',
+    )
 
     // A directory opens on a click, the way a link would. A file does nothing
     // on a click - downloading means a dialog, which should never be a surprise -
@@ -325,12 +418,18 @@ function EntryRow({entry, onOpen, onDownload}: {
                     {content}
                     {/* Where a file has its Download button, so the columns line up. */}
                     <span className="size-6 shrink-0"/>
+                    <span className="size-6 shrink-0"/>
                 </button>
             </li>
         )
     }
     return (
-        <li className={cn(row, 'hover:bg-accent')} title={details} onDoubleClick={onDownload}>
+        <li
+            ref={highlighted ? (node) => node?.scrollIntoView({block: 'nearest'}) : undefined}
+            className={cn(row, 'group hover:bg-accent')}
+            title={details}
+            onDoubleClick={onDownload}
+        >
             {content}
             <Button
                 variant="ghost"
@@ -340,6 +439,16 @@ function EntryRow({entry, onOpen, onDownload}: {
                 onClick={onDownload}
             >
                 <Download/>
+            </Button>
+            <Button
+                variant="ghost"
+                size="icon-xs"
+                title="Delete"
+                className="text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-bad focus-visible:opacity-100"
+                onClick={onDelete}
+                onDoubleClick={(event) => event.stopPropagation()}
+            >
+                <Trash2/>
             </Button>
         </li>
     )
