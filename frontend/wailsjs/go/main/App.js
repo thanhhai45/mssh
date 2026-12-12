@@ -30,6 +30,10 @@ export function CreateLogSource(arg1, arg2) {
   return window['go']['main']['App']['CreateLogSource'](arg1, arg2);
 }
 
+export function CreateRemoteFile(arg1, arg2, arg3) {
+  return window['go']['main']['App']['CreateRemoteFile'](arg1, arg2, arg3);
+}
+
 export function CreateWorkspace(arg1) {
   return window['go']['main']['App']['CreateWorkspace'](arg1);
 }
@@ -44,6 +48,10 @@ export function DeleteConnectionPassword(arg1) {
 
 export function DeleteLogSource(arg1) {
   return window['go']['main']['App']['DeleteLogSource'](arg1);
+}
+
+export function DeleteRemoteFile(arg1, arg2) {
+  return window['go']['main']['App']['DeleteRemoteFile'](arg1, arg2);
 }
 
 export function DeleteSetting(arg1) {
