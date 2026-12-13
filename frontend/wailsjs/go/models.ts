@@ -1,3 +1,230 @@
+export namespace docker {
+	
+	export class Container {
+	    id: string;
+	    name: string;
+	    image: string;
+	    state: string;
+	    status: string;
+	    health: string;
+	    exitCode: number;
+	    ports: string;
+	    composeProject: string;
+	    createdAt: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Container(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.image = source["image"];
+	        this.state = source["state"];
+	        this.status = source["status"];
+	        this.health = source["health"];
+	        this.exitCode = source["exitCode"];
+	        this.ports = source["ports"];
+	        this.composeProject = source["composeProject"];
+	        this.createdAt = source["createdAt"];
+	    }
+	}
+	export class Mount {
+	    type: string;
+	    source: string;
+	    destination: string;
+	    readOnly: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Mount(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.type = source["type"];
+	        this.source = source["source"];
+	        this.destination = source["destination"];
+	        this.readOnly = source["readOnly"];
+	    }
+	}
+	export class Details {
+	    id: string;
+	    name: string;
+	    image: string;
+	    state: string;
+	    exitCode: number;
+	    oomKilled: boolean;
+	    createdAt: number;
+	    startedAt: number;
+	    restartPolicy: string;
+	    restartCount: number;
+	    networks: string[];
+	    mounts: Mount[];
+	    ports: string[];
+	    logs: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Details(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.image = source["image"];
+	        this.state = source["state"];
+	        this.exitCode = source["exitCode"];
+	        this.oomKilled = source["oomKilled"];
+	        this.createdAt = source["createdAt"];
+	        this.startedAt = source["startedAt"];
+	        this.restartPolicy = source["restartPolicy"];
+	        this.restartCount = source["restartCount"];
+	        this.networks = source["networks"];
+	        this.mounts = this.convertValues(source["mounts"], Mount);
+	        this.ports = source["ports"];
+	        this.logs = source["logs"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class Point {
+	    at: number;
+	    cpuPercent: number;
+	    memoryBytes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Point(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.at = source["at"];
+	        this.cpuPercent = source["cpuPercent"];
+	        this.memoryBytes = source["memoryBytes"];
+	    }
+	}
+	export class Stats {
+	    name: string;
+	    cpuPercent: number;
+	    memoryBytes: number;
+	    memoryLimit: number;
+	    memoryPercent: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Stats(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.cpuPercent = source["cpuPercent"];
+	        this.memoryBytes = source["memoryBytes"];
+	        this.memoryLimit = source["memoryLimit"];
+	        this.memoryPercent = source["memoryPercent"];
+	    }
+	}
+	export class Update {
+	    connectionId: string;
+	    state: string;
+	    message: string;
+	    version: string;
+	    containers: Container[];
+	    stats: Stats[];
+	    measured: boolean;
+	    troubled: number;
+	    watching: boolean;
+	    checkedAt: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Update(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.connectionId = source["connectionId"];
+	        this.state = source["state"];
+	        this.message = source["message"];
+	        this.version = source["version"];
+	        this.containers = this.convertValues(source["containers"], Container);
+	        this.stats = this.convertValues(source["stats"], Stats);
+	        this.measured = source["measured"];
+	        this.troubled = source["troubled"];
+	        this.watching = source["watching"];
+	        this.checkedAt = source["checkedAt"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Snapshot {
+	    latest: Update;
+	    history: Record<string, Array<Point>>;
+	
+	    static createFrom(source: any = {}) {
+	        return new Snapshot(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.latest = this.convertValues(source["latest"], Update);
+	        this.history = this.convertValues(source["history"], Array<Point>, true);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+
+}
+
 export namespace files {
 	
 	export class Entry {

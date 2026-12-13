@@ -22,6 +22,14 @@ export function ConnectSession(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['ConnectSession'](arg1, arg2, arg3, arg4);
 }
 
+export function ContainerAction(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ContainerAction'](arg1, arg2, arg3);
+}
+
+export function ContainerDetails(arg1, arg2) {
+  return window['go']['main']['App']['ContainerDetails'](arg1, arg2);
+}
+
 export function CreateConnection(arg1, arg2) {
   return window['go']['main']['App']['CreateConnection'](arg1, arg2);
 }
@@ -68,6 +76,10 @@ export function DisconnectSession(arg1) {
 
 export function DiskForecast(arg1) {
   return window['go']['main']['App']['DiskForecast'](arg1);
+}
+
+export function DockerOf(arg1) {
+  return window['go']['main']['App']['DockerOf'](arg1);
 }
 
 export function DownloadFile(arg1, arg2) {
@@ -210,6 +222,10 @@ export function TrustHostKey(arg1) {
   return window['go']['main']['App']['TrustHostKey'](arg1);
 }
 
+export function UnwatchDocker(arg1) {
+  return window['go']['main']['App']['UnwatchDocker'](arg1);
+}
+
 export function UpdateConnection(arg1, arg2) {
   return window['go']['main']['App']['UpdateConnection'](arg1, arg2);
 }
@@ -224,6 +240,10 @@ export function UpdateWorkspace(arg1, arg2) {
 
 export function UploadFiles(arg1, arg2) {
   return window['go']['main']['App']['UploadFiles'](arg1, arg2);
+}
+
+export function WatchDocker(arg1) {
+  return window['go']['main']['App']['WatchDocker'](arg1);
 }
 
 export function WriteToSession(arg1, arg2) {

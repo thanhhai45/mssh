@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"mssh/internal/docker"
 	"mssh/internal/files"
 	"mssh/internal/logs"
 	"mssh/internal/metrics"
@@ -46,6 +47,7 @@ type App struct {
 	metrics *metrics.Collector
 	probes  *probe.Prober
 	logs    *logs.Follower
+	docker  *docker.Watcher
 }
 
 type MachineMetrics struct {
@@ -65,6 +67,7 @@ func NewApp(dataStore *store.Store, vault secrets.Vault, sessions *session.Manag
 	app.metrics = metrics.NewCollector(sessions.RunnerFor, app.emitMetrics, app.keepMinute)
 	app.probes = probe.NewProber(sessions.RunnerFor, app.emitProbe)
 	app.logs = logs.NewFollower(sessions.RunnerFor, app.emitLogs)
+	app.docker = docker.NewWatcher(sessions.RunnerFor, app.emitDocker)
 	return app
 }
 
@@ -89,6 +92,7 @@ func (app *App) shutdown(shutdownContext context.Context) {
 	app.metrics.StopAll()
 	app.probes.StopAll()
 	app.logs.StopAll()
+	app.docker.StopAll()
 	app.transfers.CancelAll()
 	app.sessions.CloseAll()
 }
@@ -170,6 +174,7 @@ func (app *App) DeleteConnection(id string) error {
 	app.sessions.CloseConnection(id)
 	app.probes.Forget(id)
 	app.logs.Stop(id)
+	app.docker.Forget(id)
 	return nil
 }
 
@@ -491,6 +496,7 @@ func (app *App) ConnectSession(
 	app.emitSessionStatus(sessionID, connectionID, "connected", "")
 	app.metrics.Start(connectionID)
 	app.probes.Probe(connectionID)
+	app.docker.CheckOnce(connectionID)
 	return sessionID, nil
 }
 
@@ -512,6 +518,9 @@ func (app *App) DisconnectSession(sessionID string) error {
 		return err
 	}
 	app.emitSessionStatus(sessionID, connectionID, "disconnected", "")
+	if _, err := app.sessions.RunnerFor(connectionID); err != nil && !errors.Is(err, transport.ErrNoCommands) {
+		app.docker.Forget(connectionID)
+	}
 	return nil
 }
 
@@ -917,4 +926,32 @@ func (app *App) ClearLogs(connectionID string) {
 
 func (app *App) emitLogs(update logs.Update) {
 	runtime.EventsEmit(app.appContext, "logs:"+update.ConnectionID, update)
+}
+
+func (app *App) WatchDocker(connectionID string) {
+	app.docker.Watch(connectionID)
+}
+
+func (app *App) UnwatchDocker(connectionID string) {
+	app.docker.Unwatch(connectionID)
+}
+
+func (app *App) DockerOf(connectionID string) *docker.Snapshot {
+	snapshot, found := app.docker.Latest(connectionID)
+	if !found {
+		return nil
+	}
+	return &snapshot
+}
+
+func (app *App) ContainerDetails(connectionID string, name string) (docker.Details, error) {
+	return app.docker.Details(app.appContext, connectionID, name)
+}
+
+func (app *App) ContainerAction(connectionID string, name string, action string) error {
+	return app.docker.Act(app.appContext, connectionID, docker.Action(action), name)
+}
+
+func (app *App) emitDocker(update docker.Update) {
+	runtime.EventsEmit(app.appContext, "docker:"+update.ConnectionID, update)
 }
