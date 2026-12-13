@@ -2,23 +2,16 @@ import {useEffect, useMemo, useState} from 'react'
 import {Search} from 'lucide-react'
 
 import {Meter} from '@/components/charts/meter'
+import {ContainerPanel} from '@/components/docker/container-panel'
 import {Notice} from '@/components/machine/notice'
 import {Input} from '@/components/ui/input'
 import {api, type DockerContainer, type DockerStats} from '@/lib/api'
 import {formatBytes} from '@/lib/bytes'
-import {isTroubled, type MachineDocker} from '@/lib/docker-store'
+import {containerDotClass, isTroubled, type MachineDocker} from '@/lib/docker-store'
 import {levelClass} from '@/lib/metrics-format'
 import {cn} from '@/lib/utils'
 
 const DASH = '—'
-
-function dotClass(container: DockerContainer): string {
-    if (isTroubled(container)) {
-        return container.state === 'exited' || container.state === 'dead' ? 'bg-bad' : 'bg-warn'
-    }
-    if (container.state === 'running') return 'bg-ok'
-    return 'bg-muted-foreground/40'
-}
 
 function shortPorts(ports: string): string[] {
     const shown: string[] = []
@@ -69,11 +62,30 @@ function matches(container: DockerContainer, wanted: string): boolean {
     return [container.name, container.image, container.composeProject].some((text) => text.toLowerCase().includes(wanted))
 }
 
-function ContainerRow({container, stats}: {container: DockerContainer; stats: DockerStats | undefined}) {
+function ContainerRow({container, stats, selected, onSelect}: {
+    container: DockerContainer
+    stats: DockerStats | undefined
+    selected: boolean
+    onSelect: (name: string) => void
+}) {
     const ports = shortPorts(container.ports)
     return (
-        <tr className="border-b last:border-0">
-            <td className="py-2 pr-3">
+        <tr
+            tabIndex={0}
+            aria-selected={selected}
+            onClick={() => onSelect(container.name)}
+            onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    onSelect(container.name)
+                }
+            }}
+            className={cn(
+                'cursor-pointer border-b outline-none last:border-0 hover:bg-muted/50 focus-visible:bg-muted/50',
+                selected && 'bg-secondary hover:bg-secondary',
+            )}
+        >
+            <td className="py-2 pr-3 pl-2">
                 <span className="block truncate font-medium" title={container.name}>{container.name}</span>
                 {container.composeProject && (
                     <span className="block truncate text-sm text-muted-foreground">{container.composeProject}</span>
@@ -82,7 +94,7 @@ function ContainerRow({container, stats}: {container: DockerContainer; stats: Do
             <td className="truncate py-2 pr-3 font-mono text-muted-foreground" title={container.image}>{container.image}</td>
             <td className="py-2 pr-3">
                 <span className="flex items-center gap-2" title={container.status}>
-                    <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dotClass(container))}/>
+                    <span aria-hidden className={cn('size-2 shrink-0 rounded-full', containerDotClass(container))}/>
                     <span className={cn('truncate', isTroubled(container) && 'text-foreground')}>{container.status}</span>
                 </span>
             </td>
@@ -106,13 +118,16 @@ function ContainerRow({container, stats}: {container: DockerContainer; stats: Do
     )
 }
 
-export function DockerTab({connectionId, connected, kind, docker}: {
+export function DockerTab({connectionId, connected, kind, docker, onOpenShell, onFollowLogs}: {
     connectionId: string
     connected: boolean
     kind: string
     docker: MachineDocker
+    onOpenShell: (name: string, command: string) => void
+    onFollowLogs: (name: string) => void
 }) {
     const [query, setQuery] = useState('')
+    const [selectedName, setSelectedName] = useState<string | null>(null)
     const watchable = connected && kind !== 'ssm'
 
     useEffect(() => {
@@ -150,6 +165,7 @@ export function DockerTab({connectionId, connected, kind, docker}: {
     }
 
     const summary = summaryOf(docker.containers)
+    const selected = docker.containers.find((container) => container.name === selectedName) ?? null
 
     return (
         <div className="flex min-h-[28rem] flex-1 flex-col p-4">
@@ -183,31 +199,53 @@ export function DockerTab({connectionId, connected, kind, docker}: {
                     </p>
                 )}
 
-                {docker.containers.length === 0 ? (
-                    <p className="p-4 text-sm text-muted-foreground">No containers on this machine yet. docker ps -a lists none.</p>
-                ) : shown.length === 0 ? (
-                    <p className="p-4 text-sm text-muted-foreground">No container matches “{query.trim()}”.</p>
-                ) : (
-                    <div className="min-h-0 flex-1 overflow-auto px-3">
-                        <table className="w-full min-w-[60rem] table-fixed text-sm">
-                            <thead className="text-left text-muted-foreground">
-                                <tr className="border-b">
-                                    <th className="py-1.5 pr-3 font-normal">Name</th>
-                                    <th className="w-44 py-1.5 pr-3 font-normal">Image</th>
-                                    <th className="w-48 py-1.5 pr-3 font-normal">Status</th>
-                                    <th className="w-20 py-1.5 pr-3 text-right font-normal">CPU</th>
-                                    <th className="w-36 py-1.5 pr-3 text-right font-normal">Memory</th>
-                                    <th className="w-44 py-1.5 font-normal">Ports</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {shown.map((container) => (
-                                    <ContainerRow key={container.id} container={container} stats={statsByName.get(container.name)}/>
-                                ))}
-                            </tbody>
-                        </table>
+                <div className="flex min-h-0 flex-1">
+                    <div className="flex min-w-0 flex-1 flex-col">
+                        {docker.containers.length === 0 ? (
+                            <p className="p-4 text-sm text-muted-foreground">No containers on this machine yet. docker ps -a lists none.</p>
+                        ) : shown.length === 0 ? (
+                            <p className="p-4 text-sm text-muted-foreground">No container matches “{query.trim()}”.</p>
+                        ) : (
+                            <div className="min-h-0 flex-1 overflow-auto px-3">
+                                <table className="w-full min-w-[60rem] table-fixed text-sm">
+                                    <thead className="text-left text-muted-foreground">
+                                        <tr className="border-b">
+                                            <th className="py-1.5 pr-3 pl-2 font-normal">Name</th>
+                                            <th className="w-44 py-1.5 pr-3 font-normal">Image</th>
+                                            <th className="w-48 py-1.5 pr-3 font-normal">Status</th>
+                                            <th className="w-20 py-1.5 pr-3 text-right font-normal">CPU</th>
+                                            <th className="w-36 py-1.5 pr-3 text-right font-normal">Memory</th>
+                                            <th className="w-44 py-1.5 font-normal">Ports</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {shown.map((container) => (
+                                            <ContainerRow
+                                                key={container.id}
+                                                container={container}
+                                                stats={statsByName.get(container.name)}
+                                                selected={container.name === selected?.name}
+                                                onSelect={(name) => setSelectedName((current) => (current === name ? null : name))}
+                                            />
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
                     </div>
-                )}
+                    {selected && (
+                        <ContainerPanel
+                            key={selected.name}
+                            connectionId={connectionId}
+                            container={selected}
+                            stats={statsByName.get(selected.name)}
+                            history={docker.history[selected.name] ?? []}
+                            onClose={() => setSelectedName(null)}
+                            onOpenShell={onOpenShell}
+                            onFollowLogs={onFollowLogs}
+                        />
+                    )}
+                </div>
             </section>
         </div>
     )

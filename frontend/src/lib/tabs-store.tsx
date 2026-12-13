@@ -16,6 +16,13 @@ export type Tab = {
     id: TabId
     connectionId: string
     sessionId: SessionId | null
+    title?: string
+    startInput?: string
+}
+
+export type TabOptions = {
+    title?: string
+    startInput?: string
 }
 
 /**
@@ -43,7 +50,8 @@ type TabsContextValue = {
     tabsFor: (connectionId: string) => Tab[]
     activeTabOf: (connectionId: string) => TabId | undefined
     focusTab: (connectionId: string, tabId: TabId) => void
-    openTab: (connectionId: string) => TabId
+    openTab: (connectionId: string, options?: TabOptions) => TabId
+    clearStartInput: (tabId: TabId) => void
     closeTab: (tabId: TabId) => void
     setSession: (tabId: TabId, sessionId: SessionId | null) => void
     summaryOf: (connectionId: string) => ConnectionSummary
@@ -80,8 +88,8 @@ export function TabsProvider({children}: {children: React.ReactNode}) {
             })
     }, [])
 
-    const openTab = useCallback((connectionId: string) => {
-        const tab: Tab = {id: newTabId(), connectionId, sessionId: null}
+    const openTab = useCallback((connectionId: string, options?: TabOptions) => {
+        const tab: Tab = {id: newTabId(), connectionId, sessionId: null, ...options}
         setTabs((previous) => [...previous, tab])
         setActive((previous) => ({...previous, [connectionId]: tab.id}))
         return tab.id
@@ -126,6 +134,10 @@ export function TabsProvider({children}: {children: React.ReactNode}) {
         setTabs((previous) => previous.map((tab) => (tab.id === tabId ? {...tab, sessionId} : tab)))
     }, [])
 
+    const clearStartInput = useCallback((tabId: TabId) => {
+        setTabs((previous) => previous.map((tab) => (tab.id === tabId ? {...tab, startInput: undefined} : tab)))
+    }, [])
+
     const focusTab = useCallback((connectionId: string, tabId: TabId) => {
         setActive((previous) => ({...previous, [connectionId]: tabId}))
     }, [])
@@ -138,6 +150,7 @@ export function TabsProvider({children}: {children: React.ReactNode}) {
             activeTabOf: (connectionId: string) => active[connectionId],
             focusTab,
             openTab,
+            clearStartInput,
             closeTab,
             setSession,
             summaryOf: (connectionId: string): ConnectionSummary => {
@@ -156,7 +169,7 @@ export function TabsProvider({children}: {children: React.ReactNode}) {
                 return {count: mine.length, state: worst}
             },
         }
-    }, [tabs, active, stateOf, focusTab, openTab, closeTab, setSession])
+    }, [tabs, active, stateOf, focusTab, openTab, clearStartInput, closeTab, setSession])
 
     return <TabsContext.Provider value={value}>{children}</TabsContext.Provider>
 }

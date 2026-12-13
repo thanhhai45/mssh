@@ -158,20 +158,28 @@ function Banner({tone, message, action}: {tone: 'bad' | 'warn'; message: string;
     )
 }
 
-type Editing = {source: LogSource | null}
+type Editing = {source: LogSource | null; container?: string}
 
-export function LogsTab({connectionId, connectionName, connected, sessionId, kind, logs}: {
+export type FollowRequest = {sourceId: string} | {container: string}
+
+export function LogsTab({connectionId, connectionName, connected, sessionId, kind, logs, followRequest, onFollowHandled}: {
     connectionId: string
     connectionName: string
     connected: boolean
     sessionId: SessionId | null
     kind: string
     logs: MachineLogs
+    followRequest: FollowRequest | null
+    onFollowHandled: () => void
 }) {
     const {sources, error: sourcesError, reload} = useLogSources(connectionId)
-    const [editing, setEditing] = useState<Editing | null>(null)
+    const [editing, setEditing] = useState<Editing | null>(
+        followRequest && 'container' in followRequest ? {source: null, container: followRequest.container} : null,
+    )
     const [deleting, setDeleting] = useState<LogSource | null>(null)
-    const [picked, setPicked] = useState<string | null>(null)
+    const [picked, setPicked] = useState<string | null>(
+        followRequest && 'sourceId' in followRequest ? followRequest.sourceId : null,
+    )
     const [frozen, setFrozen] = useState<Frozen | null>(null)
     const [query, setQuery] = useState('')
     const [level, setLevel] = useState<LevelFilter>('all')
@@ -198,6 +206,10 @@ export function LogsTab({connectionId, connectionName, connected, sessionId, kin
         setFollowError(null)
         followLogs(connectionId, selectedSourceId).catch((error) => setFollowError(errorMessage(error)))
     }, [followable, connectionId, selectedSourceId])
+
+    useEffect(() => {
+        if (followRequest) onFollowHandled()
+    }, [followRequest, onFollowHandled])
 
     useEffect(() => {
         markLogsSeen(connectionId)
@@ -243,6 +255,7 @@ export function LogsTab({connectionId, connectionName, connected, sessionId, kin
             connected={connected}
             sessionId={sessionId}
             source={editing.source}
+            container={editing.container}
             onClose={() => setEditing(null)}
             onSaved={(saved, created) => {
                 setEditing(null)

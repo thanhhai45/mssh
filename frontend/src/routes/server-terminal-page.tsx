@@ -1,10 +1,10 @@
 import {useEffect, useState, type CSSProperties} from 'react'
-import {useParams, useSearch} from '@tanstack/react-router'
+import {useNavigate, useParams, useSearch} from '@tanstack/react-router'
 import {Eraser, FolderOpen, Plug, PlugZap, Plus, Search, X} from 'lucide-react'
 
 import {DockerTab} from '@/components/docker/docker-tab'
 import {FilesDrawer} from '@/components/files-drawer'
-import {LogsTab} from '@/components/logs/logs-tab'
+import {LogsTab, type FollowRequest} from '@/components/logs/logs-tab'
 import {HostKeyDialog} from '@/components/host-key-dialog'
 import {MachineHeader} from '@/components/machine/machine-header'
 import {MetricsBar} from '@/components/machine/metrics-bar'
@@ -24,6 +24,7 @@ import {
     sessionDotClass,
     type HostKeyPrompt,
 } from '@/lib/api'
+import type {TabId} from '@/lib/ids'
 import {accentValue} from '@/lib/colors'
 import {useDocker} from '@/lib/docker-store'
 import {useLogs} from '@/lib/logs-store'
@@ -48,7 +49,8 @@ export function ServerTerminalPage() {
     const {tab = 'terminal'} = useSearch({strict: false})
     const {workspaces, connections, loading} = useWorkspaces()
     const {stateOf, statuses} = useSessionStatus()
-    const {tabsFor, activeTabOf, focusTab, openTab, closeTab, setSession} = useTabs()
+    const {tabsFor, activeTabOf, focusTab, openTab, clearStartInput, closeTab, setSession} = useTabs()
+    const navigate = useNavigate()
     const {transfersOf} = useTransfers()
 
     const [busy, setBusy] = useState(false)
@@ -59,6 +61,7 @@ export function ServerTerminalPage() {
     const [askingPassword, setAskingPassword] = useState(false)
     const [finding, setFinding] = useState(false)
     const [browsing, setBrowsing] = useState(false)
+    const [followRequest, setFollowRequest] = useState<FollowRequest | null>(null)
     /** A server seen for the first time, waiting for the user to trust it. */
     const [hostKey, setHostKey] = useState<{
         token: string
@@ -138,25 +141,35 @@ export function ServerTerminalPage() {
         return () => document.removeEventListener('keydown', handleKeyDown)
     }, [connectionId, tabCount, activeTabId, openTab, closeTab])
 
-    async function connect(password: string) {
-        if (!connection || !activeTab) return
+    const waitingShell = tabs.find((terminalTab) => terminalTab.startInput && terminalTab.sessionId && stateOf(terminalTab.sessionId) === 'connected')
+    const waitingShellTabId = waitingShell?.id
+    const waitingShellSessionId = waitingShell?.sessionId
+    const waitingShellInput = waitingShell?.startInput
+    useEffect(() => {
+        if (!waitingShellTabId || !waitingShellSessionId || !waitingShellInput) return
+        clearStartInput(waitingShellTabId)
+        api.writeToSession(waitingShellSessionId, waitingShellInput + '\r').catch(() => {})
+    }, [waitingShellTabId, waitingShellSessionId, waitingShellInput, clearStartInput])
+
+    async function connect(password: string, targetTabId: TabId | undefined = activeTab?.id) {
+        if (!connection || !targetTabId) return
 
         setBusy(true)
         setLocalError(null)
         try {
             // A fresh attempt gets a fresh screen, but the same terminal: the
             // node stays attached, so there is nothing for React to re-mount.
-            resetTerminal(activeTab.id)
+            resetTerminal(targetTabId)
 
-            const size = terminalSize(activeTab.id)
+            const size = terminalSize(targetTabId)
             const sessionId = await api.connectSession(
                 connection.id, password, size.cols, size.rows)
 
             // Two places have to learn about the new session: React, so the
             // header and the sidebar follow it, and the terminal module, so the
             // output events land in this tab.
-            setSession(activeTab.id, sessionId)
-            attachSession(activeTab.id, sessionId)
+            setSession(targetTabId, sessionId)
+            attachSession(targetTabId, sessionId)
 
             setAskingPassword(false)
             setPasswordHint(undefined)
@@ -200,6 +213,21 @@ export function ServerTerminalPage() {
             await api.setConnectionPassword(connection.id, password).catch(() => {})
         }
         await connect(password)
+    }
+
+    function openShell(name: string, command: string) {
+        if (!connection) return
+        const tabId = openTab(connection.id, {title: `${name} (shell)`, startInput: command})
+        void navigate({to: '.', search: {tab: 'terminal'}})
+        void connect('', tabId)
+    }
+
+    async function followContainerLogs(name: string) {
+        if (!connection) return
+        const sources = await api.listLogSources(connection.id).catch(() => [])
+        const existing = sources.find((source) => source.kind === 'docker' && source.target === name)
+        setFollowRequest(existing ? {sourceId: existing.id} : {container: name})
+        void navigate({to: '.', search: {tab: 'logs'}})
     }
 
     async function disconnect() {
@@ -307,7 +335,7 @@ export function ServerTerminalPage() {
                                         )}
                                     >
                                         <span className={cn('size-1.5 rounded-full', sessionDotClass(tabState))}/>
-                                        <span>Terminal {index + 1}</span>
+                                        <span>{terminalTab.title ?? `Terminal ${index + 1}`}</span>
                                         {/* The last tab has no close button: closing it would
                                             only make the effect above open an empty one
                                             straight back. A span, not a button — a button
@@ -387,6 +415,8 @@ export function ServerTerminalPage() {
                     sessionId={machineSessionId}
                     kind={connection.kind}
                     logs={logs}
+                    followRequest={followRequest}
+                    onFollowHandled={() => setFollowRequest(null)}
                 />
             ) : tab === 'docker' ? (
                 <DockerTab
@@ -395,6 +425,8 @@ export function ServerTerminalPage() {
                     connected={machineConnected}
                     kind={connection.kind}
                     docker={docker}
+                    onOpenShell={openShell}
+                    onFollowLogs={(name) => void followContainerLogs(name)}
                 />
             ) : (
                 <TabPlaceholder tab={tab}/>

@@ -153,19 +153,20 @@ function PreviewBox({connected, target, field, loading, preview, highlight}: {
     )
 }
 
-export function LogSourceDialog({connectionId, connectionName, connected, sessionId, source, onClose, onSaved, onDeleted}: {
+export function LogSourceDialog({connectionId, connectionName, connected, sessionId, source, container, onClose, onSaved, onDeleted}: {
     connectionId: string
     connectionName: string
     connected: boolean
     sessionId: SessionId | null
     source: LogSource | null
+    container?: string
     onClose: () => void
     onSaved: (saved: LogSource, created: boolean) => void
     onDeleted: (id: string) => void
 }) {
-    const [name, setName] = useState(source?.name ?? '')
-    const [kind, setKind] = useState<LogSourceKind>(source?.kind ?? 'file')
-    const [target, setTarget] = useState(source?.target ?? '')
+    const [name, setName] = useState(source?.name ?? container ?? '')
+    const [kind, setKind] = useState<LogSourceKind>(source?.kind ?? (container ? 'docker' : 'file'))
+    const [target, setTarget] = useState(source?.target ?? container ?? '')
     const [useSudo, setUseSudo] = useState(source?.useSudo ?? false)
     const [highlight, setHighlight] = useState(source?.highlight ?? true)
     const [preset, setPreset] = useState<string | null>(null)

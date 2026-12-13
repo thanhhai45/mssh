@@ -944,8 +944,22 @@ func (app *App) DockerOf(connectionID string) *docker.Snapshot {
 	return &snapshot
 }
 
-func (app *App) ContainerDetails(connectionID string, name string) (docker.Details, error) {
-	return app.docker.Details(app.appContext, connectionID, name)
+type ContainerView struct {
+	Details docker.Details `json:"details"`
+	Lines   []logs.Line    `json:"lines"`
+}
+
+func (app *App) ContainerDetails(connectionID string, name string) (ContainerView, error) {
+	details, err := app.docker.Details(app.appContext, connectionID, name)
+	if err != nil {
+		return ContainerView{}, err
+	}
+	lines := make([]logs.Line, 0, len(details.Logs))
+	for _, raw := range details.Logs {
+		lines = append(lines, logs.Classify(raw))
+	}
+	details.Logs = nil
+	return ContainerView{Details: details, Lines: lines}, nil
 }
 
 func (app *App) ContainerAction(connectionID string, name string, action string) error {

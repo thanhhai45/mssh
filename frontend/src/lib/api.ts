@@ -77,7 +77,8 @@ export type DockerUpdate = Omit<docker.Update, 'state' | 'containers' | 'stats' 
 };
 export type DockerSnapshot = {latest: DockerUpdate; history: Record<string, DockerPoint[]>};
 export type DockerAction = 'start' | 'stop' | 'restart';
-export type ContainerDetails = docker.Details;
+export type ContainerDetails = Omit<docker.Details, 'logs' | 'mounts'> & {mounts: docker.Mount[]};
+export type ContainerView = {details: ContainerDetails; lines: LogLine[]};
 export type AWSCredentialsSource = 'cli' | 'stored';
 
 /** Go sends these as plain strings. These are the sets it actually accepts. */
@@ -348,8 +349,8 @@ export const api = {
   unwatchDocker: (connectionId: string): Promise<void> => App.UnwatchDocker(connectionId),
   dockerOf: (connectionId: string): Promise<DockerSnapshot | null> =>
     App.DockerOf(connectionId) as unknown as Promise<DockerSnapshot | null>,
-  containerDetails: (connectionId: string, name: string): Promise<ContainerDetails> =>
-    App.ContainerDetails(connectionId, name),
+  containerDetails: (connectionId: string, name: string): Promise<ContainerView> =>
+    App.ContainerDetails(connectionId, name) as unknown as Promise<ContainerView>,
   containerAction: (connectionId: string, name: string, action: DockerAction): Promise<void> =>
     App.ContainerAction(connectionId, name, action),
 

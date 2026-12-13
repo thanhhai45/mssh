@@ -141,3 +141,18 @@ export function isTroubled(container: DockerContainer): boolean {
     if (container.state === 'exited' && !STOPPED_ON_PURPOSE.has(container.exitCode)) return true
     return container.health === 'unhealthy'
 }
+
+export function containerDotClass(container: DockerContainer): string {
+    if (isTroubled(container)) {
+        return container.state === 'exited' || container.state === 'dead' ? 'bg-bad' : 'bg-warn'
+    }
+    if (container.state === 'running') return 'bg-ok'
+    return 'bg-muted-foreground/40'
+}
+
+const SAFE_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/
+
+export function shellCommand(name: string): string | null {
+    if (!SAFE_NAME.test(name)) return null
+    return `docker exec -it ${name} sh -c 'command -v bash >/dev/null && exec bash || exec sh'`
+}
