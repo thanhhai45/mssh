@@ -3,6 +3,7 @@ package logs
 import (
 	"strings"
 
+	"mssh/internal/docker"
 	"mssh/internal/store"
 )
 
@@ -30,23 +31,17 @@ func explainFailure(source store.LogSource, output string) string {
 				"(sudo usermod -aG systemd-journal $USER, then reconnect)."
 		}
 	case store.LogSourceDocker:
-		switch {
-		case notInstalled(lowered, "docker"):
-			return "Docker is not installed on this machine, or not on this user's PATH."
-		case strings.Contains(lowered, "no such container"):
-			return "There is no container named " + target + " on this machine. docker ps lists the ones that are running."
-		case strings.Contains(lowered, "permission denied") && strings.Contains(lowered, "docker"):
+		if docker.CannotReachSocket(lowered) {
 			return "This user cannot talk to Docker. Turn on Read with sudo, or add your user to the docker group " +
 				"(sudo usermod -aG docker $USER, then reconnect; members of docker are as powerful as root)."
 		}
+		return docker.Explain(output, target)
 	}
 	return ""
 }
 
 func notInstalled(lowered string, program string) bool {
-	return strings.Contains(lowered, program+": command not found") ||
-		strings.Contains(lowered, program+": not found") ||
-		strings.Contains(lowered, "exec: "+program+": not found")
+	return docker.NotInstalled(lowered, program)
 }
 
 func journalIsEmpty(source store.LogSource, output string) bool {
