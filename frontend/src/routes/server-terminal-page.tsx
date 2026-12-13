@@ -2,6 +2,7 @@ import {useEffect, useState, type CSSProperties} from 'react'
 import {useParams, useSearch} from '@tanstack/react-router'
 import {Eraser, FolderOpen, Plug, PlugZap, Plus, Search, X} from 'lucide-react'
 
+import {DockerTab} from '@/components/docker/docker-tab'
 import {FilesDrawer} from '@/components/files-drawer'
 import {LogsTab} from '@/components/logs/logs-tab'
 import {HostKeyDialog} from '@/components/host-key-dialog'
@@ -24,6 +25,7 @@ import {
     type HostKeyPrompt,
 } from '@/lib/api'
 import {accentValue} from '@/lib/colors'
+import {useDocker} from '@/lib/docker-store'
 import {useLogs} from '@/lib/logs-store'
 import {useMetrics} from '@/lib/metrics-store'
 import {useSessionStatus} from '@/lib/session-status-store'
@@ -89,6 +91,7 @@ export function ServerTerminalPage() {
     const connectionId = connection?.id
     const metrics = useMetrics(connectionId)
     const logs = useLogs(connectionId)
+    const docker = useDocker(connectionId)
     const tabCount = tabs.length
     useEffect(() => {
         if (!connectionId || tabCount > 0) return
@@ -257,7 +260,13 @@ export function ServerTerminalPage() {
                     </Button>
                 )}
             >
-                <SubNav current={tab} badges={{logs: {count: logs.unseenErrors, tone: 'bad'}}}/>
+                <SubNav
+                    current={tab}
+                    badges={{
+                        logs: {count: logs.unseenErrors, tone: 'bad'},
+                        docker: {count: docker.troubled, tone: 'warn', title: dockerBadgeTitle(docker.troubled, docker.checkedAt)},
+                    }}
+                />
             </MachineHeader>
 
             {showNotice && (
@@ -379,6 +388,14 @@ export function ServerTerminalPage() {
                     kind={connection.kind}
                     logs={logs}
                 />
+            ) : tab === 'docker' ? (
+                <DockerTab
+                    key={connection.id}
+                    connectionId={connection.id}
+                    connected={machineConnected}
+                    kind={connection.kind}
+                    docker={docker}
+                />
             ) : (
                 <TabPlaceholder tab={tab}/>
             )}
@@ -420,4 +437,11 @@ export function ServerTerminalPage() {
             )}
         </div>
     )
+}
+
+function dockerBadgeTitle(count: number, checkedAt: number): string {
+    const what = `${count} ${count === 1 ? 'container needs' : 'containers need'} a look`
+    if (!checkedAt) return what
+    const time = new Date(checkedAt).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})
+    return `${what}, as of ${time}`
 }

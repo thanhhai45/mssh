@@ -6,6 +6,7 @@ import {cn} from '@/lib/utils'
 export type TabBadge = {
     count: number
     tone: 'bad' | 'warn'
+    title?: string
 }
 
 type SubNavProps = {
@@ -35,6 +36,7 @@ export function SubNav({current, badges = {}}: SubNavProps) {
                         {MACHINE_TAB_LABEL[tab]}
                         {badge && badge.count > 0 && (
                             <span
+                                title={badge.title}
                                 className={cn(
                                     'flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold text-background tabular-nums',
                                     badge.tone === 'bad' ? 'bg-bad' : 'bg-warn',

@@ -1,11 +1,10 @@
 import {MACHINE_TAB_LABEL, type MachineTab} from '@/lib/machine-tabs'
 
-const ARRIVES_IN: Record<Exclude<MachineTab, 'terminal' | 'server' | 'logs'>, string> = {
-    docker: 'Containers, their stats and logs — phase 3d.',
+const ARRIVES_IN: Record<Exclude<MachineTab, 'terminal' | 'server' | 'logs' | 'docker'>, string> = {
     setup: 'Install runtimes and services on a fresh server — phase 3e.',
 }
 
-export function TabPlaceholder({tab}: {tab: Exclude<MachineTab, 'terminal' | 'server' | 'logs'>}) {
+export function TabPlaceholder({tab}: {tab: Exclude<MachineTab, 'terminal' | 'server' | 'logs' | 'docker'>}) {
     return (
         <div className="flex flex-1 items-center justify-center p-6">
             <div className="max-w-sm rounded-xl border border-dashed bg-card p-6 text-center">

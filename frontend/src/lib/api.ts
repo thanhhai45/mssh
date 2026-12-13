@@ -1,6 +1,6 @@
 import * as App from '../../wailsjs/go/main/App';
 import {EventsOn} from '../../wailsjs/runtime/runtime';
-import type {files, logs, metrics, probe, session, store, transport} from '../../wailsjs/go/models';
+import type {docker, files, logs, metrics, probe, session, store, transport} from '../../wailsjs/go/models';
 import {asSessionId, type SessionId} from './ids';
 
 /* ---------------- Types ---------------- */
@@ -66,6 +66,18 @@ export type LogsState = 'starting' | 'live' | 'ended' | 'needs-password' | 'no-c
 export type LogsUpdate = Omit<logs.Update, 'state' | 'lines' | 'convertValues'> & {state: LogsState; lines: LogLine[]};
 export type LogPreviewState = 'ready' | 'invalid' | 'needs-password' | 'no-commands' | 'failed';
 export type LogPreview = {state: LogPreviewState; message: string; lines: LogLine[]};
+export type DockerState = 'ready' | 'unavailable' | 'no-commands' | 'failed' | 'stopped';
+export type DockerContainer = docker.Container;
+export type DockerStats = docker.Stats;
+export type DockerPoint = docker.Point;
+export type DockerUpdate = Omit<docker.Update, 'state' | 'containers' | 'stats' | 'convertValues'> & {
+  state: DockerState;
+  containers: DockerContainer[];
+  stats: DockerStats[];
+};
+export type DockerSnapshot = {latest: DockerUpdate; history: Record<string, DockerPoint[]>};
+export type DockerAction = 'start' | 'stop' | 'restart';
+export type ContainerDetails = docker.Details;
 export type AWSCredentialsSource = 'cli' | 'stored';
 
 /** Go sends these as plain strings. These are the sets it actually accepts. */
@@ -332,6 +344,15 @@ export const api = {
   stopLogs: (connectionId: string): Promise<void> => App.StopLogs(connectionId),
   clearLogs: (connectionId: string): Promise<void> => App.ClearLogs(connectionId),
 
+  watchDocker: (connectionId: string): Promise<void> => App.WatchDocker(connectionId),
+  unwatchDocker: (connectionId: string): Promise<void> => App.UnwatchDocker(connectionId),
+  dockerOf: (connectionId: string): Promise<DockerSnapshot | null> =>
+    App.DockerOf(connectionId) as unknown as Promise<DockerSnapshot | null>,
+  containerDetails: (connectionId: string, name: string): Promise<ContainerDetails> =>
+    App.ContainerDetails(connectionId, name),
+  containerAction: (connectionId: string, name: string, action: DockerAction): Promise<void> =>
+    App.ContainerAction(connectionId, name, action),
+
   getAllSettings: ():Promise<Record<string, string>> => App.GetAllSettings(),
   setSetting: (key: string, value: string): Promise<void> => App.SetSetting(key, value),
   deleteSetting: (key: string): Promise<void> => App.DeleteSetting(key)
@@ -370,6 +391,10 @@ export function onProbe(connectionId: string, handler: (report: ProbeReport) => 
 
 export function onLogs(connectionId: string, handler: (update: LogsUpdate) => void): () => void {
   return EventsOn('logs:' + connectionId, handler);
+}
+
+export function onDocker(connectionId: string, handler: (update: DockerUpdate) => void): () => void {
+  return EventsOn('docker:' + connectionId, handler);
 }
 
 export type RemoteFileFailure = {

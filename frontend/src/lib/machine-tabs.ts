@@ -10,7 +10,7 @@ export const MACHINE_TAB_LABEL: Record<MachineTab, string> = {
     setup: 'Setup',
 }
 
-const HIDDEN_MACHINE_TABS: readonly MachineTab[] = ['docker', 'setup']
+const HIDDEN_MACHINE_TABS: readonly MachineTab[] = ['setup']
 
 export const VISIBLE_MACHINE_TABS = MACHINE_TABS.filter((tab) => !HIDDEN_MACHINE_TABS.includes(tab))
 
