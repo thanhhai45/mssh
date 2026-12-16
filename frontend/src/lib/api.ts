@@ -1,6 +1,6 @@
 import * as App from '../../wailsjs/go/main/App';
 import {EventsOn} from '../../wailsjs/runtime/runtime';
-import type {docker, files, logs, metrics, probe, session, store, transport} from '../../wailsjs/go/models';
+import type {applock, docker, files, logs, metrics, probe, session, store, transport} from '../../wailsjs/go/models';
 import {asSessionId, type SessionId} from './ids';
 
 /* ---------------- Types ---------------- */
@@ -13,6 +13,7 @@ export type ParsedSSHCommand = store.ParsedSSHCommand;
 export type ResolvedAWS = store.ResolvedAWS;
 export type SessionInfo = Omit<session.Info, 'sessionId'> & {sessionId: SessionId};
 export type AWSShellPreview = transport.AWSShellPreview;
+export type LockState = applock.State;
 export type HostKeyPrompt = transport.HostKeyPrompt;
 export type SessionLogEntry = store.SessionLogEntry;
 export type SessionLogFilter = store.SessionLogFilter;
@@ -109,6 +110,8 @@ export const PASSWORD_REQUIRED = 'password required';
  * not an error to show, but a question to ask, the way ssh asks yes/no.
  */
 export const HOST_KEY_QUESTION = 'mssh:host-key:';
+export const WRONG_KEY = 'does not open this vault';
+export const TOO_SOON = 'too many wrong tries';
 
 export const CONNECTION_KINDS: ConnectionKind[] = ['ssh', 'ssm', 'ssm-ssh', 'ssh-config'];
 export const AUTH_METHODS: AuthMethod[] = ['agent', 'key', 'password'];
@@ -263,7 +266,7 @@ export const api = {
   moveConnection: (id: string, toWorkspaceId: string): Promise<void> => App.MoveConnection(id, toWorkspaceId),
   parseSSHCommand: (command: string): Promise<ParsedSSHCommand> => App.ParseSSHCommand(command),
   resolveAWS: (connectionId: string): Promise<ResolvedAWS> => App.ResolveAWSForConnection(connectionId),
-  
+
   /** Secrets go in and never come back: there is deliberately no getter. */
   setWorkspaceAWSSecret: (workspaceId: string, secretAccessKey: string, sessionToken: string): Promise<void> =>
     App.SetWorkspaceAWSSecret(workspaceId, secretAccessKey, sessionToken),
@@ -354,6 +357,12 @@ export const api = {
   containerAction: (connectionId: string, name: string, action: DockerAction): Promise<void> =>
     App.ContainerAction(connectionId, name, action),
 
+  lockState: (): Promise<LockState> => App.LockState(),
+  lockApp: (): Promise<void> => App.LockApp(),
+  unlockApp: (passphrase: string): Promise<LockState> => App.UnlockApp(passphrase),
+  unlockAppWithRecovery: (code: string): Promise<LockState> => App.UnlockAppWithRecovery(code),
+  reportActivity: (): Promise<void> => App.ReportActivity(),
+
   getAllSettings: ():Promise<Record<string, string>> => App.GetAllSettings(),
   setSetting: (key: string, value: string): Promise<void> => App.SetSetting(key, value),
   deleteSetting: (key: string): Promise<void> => App.DeleteSetting(key)
@@ -361,7 +370,7 @@ export const api = {
 
 /* ---------------- Events ---------------- */
 /** Subscribes to one session's output. Returns the unsubscribe function.
- * 
+ *
  * Keyed by session, not by connection: a tab that reconnects gets a new id,
  * and output from the old session must not land in it.
 */
@@ -396,6 +405,10 @@ export function onLogs(connectionId: string, handler: (update: LogsUpdate) => vo
 
 export function onDocker(connectionId: string, handler: (update: DockerUpdate) => void): () => void {
   return EventsOn('docker:' + connectionId, handler);
+}
+
+export function onLockChanged(handler: (state: LockState) => void): () => void {
+  return EventsOn('applock:changed', handler);
 }
 
 export type RemoteFileFailure = {
@@ -439,4 +452,3 @@ export function sessionDotClass(state: SessionState | undefined): string {
       return 'bg-muted-foreground/30';
   }
 }
-

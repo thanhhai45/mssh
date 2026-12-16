@@ -1,6 +1,6 @@
 import * as React from 'react'
 import {Link, useRouterState} from '@tanstack/react-router'
-import {History, Palette} from 'lucide-react'
+import {History, LockKeyhole, Palette} from 'lucide-react'
 
 import {SidebarBrand} from '@/components/sidebar-brand'
 import {WorkspaceNav} from '@/components/workspace-nav'
@@ -16,9 +16,12 @@ import {
     SidebarMenuItem,
     SidebarRail,
 } from '@/components/ui/sidebar'
+import {lockNow, useLockState} from '@/lib/lock-store'
+import {label} from '@/lib/shortcuts'
 
 export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
     const pathname = useRouterState({select: (s) => s.location.pathname})
+    const lock = useLockState()
 
     return (
         <Sidebar collapsible="icon" {...props}>
@@ -55,6 +58,14 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
                                     </Link>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
+                            {lock?.enabled && (
+                                <SidebarMenuItem>
+                                    <SidebarMenuButton onClick={lockNow} tooltip={`Lock now (${label('lock')})`}>
+                                        <LockKeyhole/>
+                                        <span>Lock now</span>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            )}
                         </SidebarMenu>
                     </SidebarGroupContent>
                 </SidebarGroup>

@@ -1,5 +1,6 @@
 import {RouterProvider} from '@tanstack/react-router'
 
+import {LockGate} from '@/components/lock-screen'
 import {ThemeProvider} from '@/components/theme-provider'
 import {TerminalSettingsSync} from '@/components/terminal-settings-sync'
 import {TooltipProvider} from '@/components/ui/tooltip'
@@ -13,6 +14,7 @@ import {router} from '@/router'
 function App() {
     return (
         <ThemeProvider defaultTheme="dark" storageKey="mssh-ui-theme">
+            <LockGate/>
             <TooltipProvider delayDuration={200}>
                 <SettingsProvider>
                     <TerminalSettingsSync/>
