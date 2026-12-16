@@ -21,6 +21,7 @@ var (
 	ErrWrongKey           = errors.New("vault: that key does not open this vault")
 	ErrAlreadyInitialized = errors.New("vault: already initialized")
 	ErrLastSlot           = errors.New("vault: refusing to remove the last way to open it")
+	ErrDeviceSlotExists   = errors.New("vault: this computer already has a device slot")
 )
 
 type Vault struct {
@@ -71,21 +72,7 @@ func (vault *Vault) Initialize() error {
 	if err != nil {
 		return err
 	}
-	deviceKey, err := randomKey()
-	if err != nil {
-		wipe(dek)
-		return err
-	}
-	defer wipe(deviceKey)
-
-	// The key file first: a slot whose key was never written could not be
-	// opened by anyone. The other way round, a crash leaves a stray key file
-	// that the next Initialize overwrites.
-	if err := vault.device.Save(deviceKey); err != nil {
-		wipe(dek)
-		return err
-	}
-	if _, err := vault.addSlotLocked(dek, KindDevice, "This computer", KDFParams{Algorithm: AlgorithmNone}, deviceKey); err != nil {
+	if _, err := vault.addDeviceSlotLocked(dek); err != nil {
 		wipe(dek)
 		return err
 	}
@@ -117,9 +104,21 @@ func (vault *Vault) unlock(kind string, keyFor func(Slot) ([]byte, error)) error
 		return nil
 	}
 
-	slots, err := vault.slots.ListVaultSlots()
+	dek, slot, err := vault.findSlotKey(kind, keyFor)
 	if err != nil {
 		return err
+	}
+
+	vault.dek = dek
+	// Losing the timestamp is not worth failing an unlock over.
+	_ = vault.slots.TouchVaultSlot(slot.ID, vault.now())
+	return nil
+}
+
+func (vault *Vault) findSlotKey(kind string, keyFor func(Slot) ([]byte, error)) ([]byte, Slot, error) {
+	slots, err := vault.slots.ListVaultSlots()
+	if err != nil {
+		return nil, Slot{}, err
 	}
 
 	tried := false
@@ -131,7 +130,7 @@ func (vault *Vault) unlock(kind string, keyFor func(Slot) ([]byte, error)) error
 
 		kek, err := keyFor(slot)
 		if err != nil {
-			return err
+			return nil, Slot{}, err
 		}
 		dek, err := openWithKey(kek, slot.WrappedDEK, slotAssociated(slot.ID, slot.Kind))
 		wipe(kek)
@@ -139,19 +138,41 @@ func (vault *Vault) unlock(kind string, keyFor func(Slot) ([]byte, error)) error
 			continue // another slot of the same kind may match
 		}
 		if err != nil {
-			return err
+			return nil, Slot{}, err
 		}
-
-		vault.dek = dek
-		// Losing the timestamp is not worth failing an unlock over.
-		_ = vault.slots.TouchVaultSlot(slot.ID, vault.now())
-		return nil
+		return dek, slot, nil
 	}
 
 	if !tried {
-		return fmt.Errorf("%w: there is no %s slot", ErrWrongKey, kind)
+		return nil, Slot{}, fmt.Errorf("%w: there is no %s slot", ErrWrongKey, kind)
 	}
-	return ErrWrongKey
+	return nil, Slot{}, ErrWrongKey
+}
+
+func (vault *Vault) addDeviceSlotLocked(dek []byte) (Slot, error) {
+	deviceKey, err := randomKey()
+	if err != nil {
+		return Slot{}, err
+	}
+	defer wipe(deviceKey)
+
+	if err := vault.device.Save(deviceKey); err != nil {
+		return Slot{}, err
+	}
+	return vault.addSlotLocked(dek, KindDevice, "This computer", KDFParams{Algorithm: AlgorithmNone}, deviceKey)
+}
+
+func (vault *Vault) hasSlotKind(kind string) (bool, error) {
+	slots, err := vault.slots.ListVaultSlots()
+	if err != nil {
+		return false, err
+	}
+	for _, slot := range slots {
+		if slot.Kind == kind {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // Lock forgets the data key. Every Seal and Open fails until the next unlock.

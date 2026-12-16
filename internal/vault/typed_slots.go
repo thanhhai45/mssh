@@ -30,6 +30,20 @@ func (vault *Vault) UnlockWithPassphrase(passphrase []byte) error {
 	})
 }
 
+func (vault *Vault) CheckPassphrase(passphrase []byte) error {
+	vault.mutex.RLock()
+	defer vault.mutex.RUnlock()
+
+	dek, _, err := vault.findSlotKey(KindPassphrase, func(slot Slot) ([]byte, error) {
+		return deriveKey(passphrase, slot.KDF)
+	})
+	if err != nil {
+		return err
+	}
+	wipe(dek)
+	return nil
+}
+
 // AddRecoveryCode makes a random recovery code and a slot it opens. The code
 // is returned once, to be shown once; the vault keeps no copy of it.
 func (vault *Vault) AddRecoveryCode() (string, SlotInfo, error) {
@@ -68,6 +82,34 @@ func (vault *Vault) ListSlots() ([]SlotInfo, error) {
 		infos = append(infos, slot.Info())
 	}
 	return infos, nil
+}
+
+func (vault *Vault) AddDeviceSlot() (SlotInfo, error) {
+	vault.mutex.Lock()
+	defer vault.mutex.Unlock()
+
+	if vault.dek == nil {
+		return SlotInfo{}, ErrLocked
+	}
+	exists, err := vault.hasSlotKind(KindDevice)
+	if err != nil {
+		return SlotInfo{}, err
+	}
+	if exists {
+		return SlotInfo{}, ErrDeviceSlotExists
+	}
+
+	slot, err := vault.addDeviceSlotLocked(vault.dek)
+	if err != nil {
+		return SlotInfo{}, err
+	}
+	return slot.Info(), nil
+}
+
+func (vault *Vault) HasDeviceSlot() (bool, error) {
+	vault.mutex.RLock()
+	defer vault.mutex.RUnlock()
+	return vault.hasSlotKind(KindDevice)
 }
 
 // RemoveSlot deletes one way of opening the vault, never the last one: with no
