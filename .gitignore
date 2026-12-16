@@ -2,3 +2,7 @@ build/bin
 node_modules
 frontend/dist
 docs/*
+
+.DS_Store
+
+.claude/launch.json
