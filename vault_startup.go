@@ -26,11 +26,18 @@ func openVault(st *store.Store, dbPath string) *vault.Vault {
 		log.Fatalf("mssh: vault: %v", err)
 	}
 
+	hasDevice, err := secretsVault.HasDeviceSlot()
+	if err != nil {
+		log.Fatalf("mssh: vault: %v", err)
+	}
+
 	if !initialized {
 		if err := secretsVault.Initialize(); err != nil {
 			log.Fatalf("mssh: vault: create: %v", err)
 		}
 		log.Printf("mssh: vault: created")
+	} else if !hasDevice {
+		log.Printf("mssh: vault: locked, waiting for passphrase")
 	} else if err := secretsVault.UnlockWithDevice(); err != nil {
 		if errors.Is(err, vault.ErrNoDeviceKey) || errors.Is(err, vault.ErrWrongKey) {
 			log.Printf("mssh: vault: stays locked: %v", err)

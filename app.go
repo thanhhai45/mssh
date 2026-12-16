@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"mssh/internal/applock"
 	"mssh/internal/docker"
 	"mssh/internal/files"
 	"mssh/internal/logs"
@@ -14,6 +15,7 @@ import (
 	"mssh/internal/session"
 	"mssh/internal/store"
 	"mssh/internal/transport"
+	"mssh/internal/vault"
 	"os"
 	"path"
 	"path/filepath"
@@ -48,6 +50,10 @@ type App struct {
 	probes  *probe.Prober
 	logs    *logs.Follower
 	docker  *docker.Watcher
+
+	vault      *vault.Vault
+	lock       *applock.Guard
+	slotsMutex sync.Mutex
 }
 
 type MachineMetrics struct {
@@ -56,25 +62,38 @@ type MachineMetrics struct {
 }
 
 // NewApp creates a new App application struct
-func NewApp(dataStore *store.Store, vault secrets.Vault, sessions *session.Manager) *App {
+func NewApp(
+	dataStore *store.Store,
+	passwords secrets.Vault,
+	sessions *session.Manager,
+	secretsVault *vault.Vault,
+) (*App, error) {
 	app := &App{
 		store:           dataStore,
-		secrets:         vault,
+		secrets:         passwords,
 		sessions:        sessions,
 		pendingHostKeys: make(map[string]*transport.UnknownHostKeyError),
+		vault:           secretsVault,
 	}
+	guard, err := applock.New(secretsVault, app.emitLock)
+	if err != nil {
+		return nil, err
+	}
+	guard.Configure(app.loadLockSettings())
+	app.lock = guard
 	app.transfers = files.NewTransfers(app.emitTransfer)
 	app.metrics = metrics.NewCollector(sessions.RunnerFor, app.emitMetrics, app.keepMinute)
 	app.probes = probe.NewProber(sessions.RunnerFor, app.emitProbe)
 	app.logs = logs.NewFollower(sessions.RunnerFor, app.emitLogs)
 	app.docker = docker.NewWatcher(sessions.RunnerFor, app.emitDocker)
-	return app
+	return app, nil
 }
 
 // startup is called when the app starts. The context is saved
 // so we can call the runtime methods
 func (app *App) startup(startupContext context.Context) {
 	app.appContext = startupContext
+	app.lock.Start()
 
 	// Running the user's login shell costs most of a second. Do it now, in the
 	// background, rather than when somebody is waiting for a connection.
@@ -88,6 +107,7 @@ func (app *App) startup(startupContext context.Context) {
 // shutdown runs before wails.Run returns, and so before main's deferred
 // st.Close: CloseAll can still write "app-quit" for every open session.
 func (app *App) shutdown(shutdownContext context.Context) {
+	app.lock.Stop()
 	// Transfers first: removing a partial upload needs its session still open.
 	app.metrics.StopAll()
 	app.probes.StopAll()
@@ -413,6 +433,9 @@ func (app *App) ConnectSession(
 	cols uint16,
 	rows uint16,
 ) (string, error) {
+	if err := app.requireUnlocked(); err != nil {
+		return "", err
+	}
 	connection, err := app.store.GetConnection(connectionID)
 	if err != nil {
 		return "", err
@@ -501,6 +524,9 @@ func (app *App) ConnectSession(
 }
 
 func (app *App) WriteToSession(sessionID string, data string) error {
+	if err := app.requireUnlocked(); err != nil {
+		return err
+	}
 	return app.sessions.Write(sessionID, []byte(data))
 }
 
@@ -571,6 +597,9 @@ func (app *App) ListRemoteDirectory(sessionID string, dir string) (files.Listing
 }
 
 func (app *App) CreateRemoteFile(sessionID string, dir string, name string) (files.Entry, error) {
+	if err := app.requireUnlocked(); err != nil {
+		return files.Entry{}, err
+	}
 	client, err := app.sftpClient(sessionID)
 	if err != nil {
 		return files.Entry{}, err
@@ -579,6 +608,9 @@ func (app *App) CreateRemoteFile(sessionID string, dir string, name string) (fil
 }
 
 func (app *App) DeleteRemoteFile(sessionID string, remotePath string) error {
+	if err := app.requireUnlocked(); err != nil {
+		return err
+	}
 	client, err := app.sftpClient(sessionID)
 	if err != nil {
 		return err
@@ -592,6 +624,9 @@ func (app *App) DeleteRemoteFile(sessionID string, remotePath string) error {
 func (app *App) DownloadFile(sessionID string, remotePath string) (files.Transfer, error) {
 	// Before the dialog: a session that cannot transfer should say so before
 	// the user has chosen where to put the file.
+	if err := app.requireUnlocked(); err != nil {
+		return files.Transfer{}, err
+	}
 	client, err := app.sftpClient(sessionID)
 	if err != nil {
 		return files.Transfer{}, err
@@ -615,6 +650,9 @@ func (app *App) DownloadFile(sessionID string, remotePath string) (files.Transfe
 // The files are picked in a native dialog here rather than named by the page:
 // the frontend can ask for an upload, but never point at a local path itself.
 func (app *App) UploadFiles(sessionID string, remoteDir string) ([]files.Transfer, error) {
+	if err := app.requireUnlocked(); err != nil {
+		return nil, err
+	}
 	client, err := app.sftpClient(sessionID)
 	if err != nil {
 		return nil, err
@@ -963,6 +1001,9 @@ func (app *App) ContainerDetails(connectionID string, name string) (ContainerVie
 }
 
 func (app *App) ContainerAction(connectionID string, name string, action string) error {
+	if err := app.requireUnlocked(); err != nil {
+		return err
+	}
 	return app.docker.Act(app.appContext, connectionID, docker.Action(action), name)
 }
 

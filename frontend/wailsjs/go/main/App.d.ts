@@ -5,12 +5,18 @@ import {store} from '../models';
 import {files} from '../models';
 import {metrics} from '../models';
 import {docker} from '../models';
+import {applock} from '../models';
 import {logs} from '../models';
 import {transport} from '../models';
+import {vault} from '../models';
 import {session} from '../models';
 import {probe} from '../models';
 
+export function CancelAppLock():Promise<void>;
+
 export function CancelTransfer(arg1:string):Promise<void>;
+
+export function ChangePassphrase(arg1:string,arg2:string):Promise<void>;
 
 export function CheckSSMTools():Promise<void>;
 
@@ -54,6 +60,8 @@ export function DownloadFile(arg1:string,arg2:string):Promise<files.Transfer>;
 
 export function ExportSessionLog(arg1:store.SessionLogFilter,arg2:string):Promise<string>;
 
+export function FinishAppLock():Promise<applock.State>;
+
 export function FollowLogSource(arg1:string,arg2:string):Promise<logs.Update>;
 
 export function GetAllSettings():Promise<Record<string, string>>;
@@ -82,6 +90,12 @@ export function ListTransfers():Promise<Array<files.Transfer>>;
 
 export function ListWorkspaces():Promise<Array<store.Workspace>>;
 
+export function LockApp():Promise<void>;
+
+export function LockSlots():Promise<Array<vault.SlotInfo>>;
+
+export function LockState():Promise<applock.State>;
+
 export function LogSourceCommand(arg1:store.LogSourceInput):Promise<string>;
 
 export function LogsOf(arg1:string):Promise<logs.Update>;
@@ -91,6 +105,8 @@ export function MetricsHistory(arg1:string,arg2:number):Promise<Array<metrics.Po
 export function MetricsOf(arg1:string):Promise<main.MachineMetrics>;
 
 export function MoveConnection(arg1:string,arg2:string):Promise<void>;
+
+export function NewRecoveryCode(arg1:string):Promise<string>;
 
 export function OpenSessions():Promise<Array<session.Info>>;
 
@@ -104,9 +120,13 @@ export function ProbeOf(arg1:string):Promise<probe.Report>;
 
 export function ReorderWorkspaces(arg1:Array<string>):Promise<void>;
 
+export function ReportActivity():Promise<void>;
+
 export function ResizeSession(arg1:string,arg2:number,arg3:number):Promise<void>;
 
 export function ResolveAWSForConnection(arg1:string):Promise<store.ResolvedAWS>;
+
+export function SetAutoLock(arg1:number,arg2:boolean):Promise<void>;
 
 export function SetConnectionPassword(arg1:string,arg2:string):Promise<void>;
 
@@ -114,11 +134,19 @@ export function SetSetting(arg1:string,arg2:string):Promise<void>;
 
 export function SetWorkspaceAWSSecret(arg1:string,arg2:string,arg3:string):Promise<void>;
 
+export function StartAppLock(arg1:string):Promise<string>;
+
 export function StopLogs(arg1:string):Promise<void>;
 
 export function TopProcesses(arg1:string):Promise<Array<metrics.Process>>;
 
 export function TrustHostKey(arg1:string):Promise<void>;
+
+export function TurnOffAppLock(arg1:string):Promise<applock.State>;
+
+export function UnlockApp(arg1:string):Promise<applock.State>;
+
+export function UnlockAppWithRecovery(arg1:string):Promise<applock.State>;
 
 export function UnwatchDocker(arg1:string):Promise<void>;
 

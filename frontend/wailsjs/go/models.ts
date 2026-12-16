@@ -1,3 +1,26 @@
+export namespace applock {
+	
+	export class State {
+	    enabled: boolean;
+	    locked: boolean;
+	    reason: string;
+	    retryAfter: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new State(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.locked = source["locked"];
+	        this.reason = source["reason"];
+	        this.retryAfter = source["retryAfter"];
+	    }
+	}
+
+}
+
 export namespace docker {
 	
 	export class Container {
@@ -1141,6 +1164,31 @@ export namespace transport {
 	        this.keyType = source["keyType"];
 	        this.fingerprint = source["fingerprint"];
 	        this.knownHostsPath = source["knownHostsPath"];
+	    }
+	}
+
+}
+
+export namespace vault {
+	
+	export class SlotInfo {
+	    id: string;
+	    kind: string;
+	    label: string;
+	    createdAt: number;
+	    lastUsedAt: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SlotInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.kind = source["kind"];
+	        this.label = source["label"];
+	        this.createdAt = source["createdAt"];
+	        this.lastUsedAt = source["lastUsedAt"];
 	    }
 	}
 

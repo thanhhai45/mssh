@@ -41,7 +41,7 @@ func main() {
 
 	// Before anything reads or writes a secret: the keychain move below
 	// writes passwords, and they must arrive encrypted.
-	openVault(st, dbPath)
+	secretsVault := openVault(st, dbPath)
 
 	passwords := st.ConnectionPasswords()
 
@@ -50,7 +50,7 @@ func main() {
 	// versions only ever shipped for macOS, so elsewhere there is nothing to
 	// move — and asking would mean a Secret Service that may not be running,
 	// or a prompt to unlock a keyring the user never meant to open.
-	if runtime.GOOS == "darwin" {
+	if runtime.GOOS == "darwin" && !secretsVault.IsLocked() {
 		moveKeychainPasswords(st, passwords)
 	}
 
@@ -64,7 +64,10 @@ func main() {
 	}
 
 	// Create an instance of the app structure
-	app := NewApp(st, passwords, session.NewManager(st))
+	app, err := NewApp(st, passwords, session.NewManager(st), secretsVault)
+	if err != nil {
+		log.Fatalf("mssh: app lock: %v", err)
+	}
 
 	// Create application with options
 	err = wails.Run(&options.App{
