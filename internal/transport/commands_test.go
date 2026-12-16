@@ -398,7 +398,7 @@ func TestStreamEndsWithItsContext(t *testing.T) {
 		done <- err
 	}()
 	select {
-	case <-done:
+	case _ = <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("the stream kept going after its context ended")
 	}

@@ -125,7 +125,7 @@ func TestWithoutASealerSecretsAreRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 
 	if err := s.SetWorkspaceSecret("w", SecretAWSSecretAccessKey, "x"); err != ErrNoSealer {
 		t.Errorf("Set without sealer: err = %v, want ErrNoSealer", err)

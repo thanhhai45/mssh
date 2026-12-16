@@ -63,20 +63,20 @@ func (file FileDeviceKey) Save(key []byte) error {
 
 	temporaryPath := temporary.Name()
 	// Removing after a successful rename fails harmlessly: the name is gone.
-	defer os.Remove(temporaryPath)
+	defer func() { _ = os.Remove(temporaryPath) }()
 
 	// CreateTemp already makes the file 0600; saying so agin keeps that true
 	// if it ever changes
 	if err := temporary.Chmod(0o600); err != nil {
-		temporary.Close()
+		_ = temporary.Close()
 		return fmt.Errorf("vault: restrict device key: %w", err)
 	}
 	if _, err := temporary.Write(key); err != nil {
-		temporary.Close()
+		_ = temporary.Close()
 		return fmt.Errorf("vault: write device key: %w", err)
 	}
 	if err := temporary.Sync(); err != nil {
-		temporary.Close()
+		_ = temporary.Close()
 		return fmt.Errorf("vault: flush device key: %w", err)
 	}
 	if err := temporary.Close(); err != nil {

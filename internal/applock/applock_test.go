@@ -176,16 +176,23 @@ func TestOnChangeOncePerChange(t *testing.T) {
 
 	fix.guard.Lock("manual")
 	fix.guard.Lock("manual")
-	fix.guard.Unlock([]byte("wrong"))
-	fix.guard.Unlock([]byte(rightPassphrase))
-	fix.guard.Unlock([]byte(rightPassphrase))
+	_, _ = fix.guard.Unlock([]byte("wrong"))
+	for try := 1; try <= 2; try++ {
+		if _, err := fix.guard.Unlock([]byte(rightPassphrase)); err != nil {
+			t.Fatalf("right passphrase, try %d: %v", try, err)
+		}
+	}
 	if len(fix.changes) != 2 || !fix.changes[0].Locked || fix.changes[1].Locked {
 		t.Fatalf("lock, unlock: changes = %+v", fix.changes)
 	}
 
-	fix.guard.Refresh()
+	if err := fix.guard.Refresh(); err != nil {
+		t.Fatal(err)
+	}
 	fix.vault.hasDevice = true
-	fix.guard.Refresh()
+	if err := fix.guard.Refresh(); err != nil {
+		t.Fatal(err)
+	}
 	if len(fix.changes) != 3 || fix.changes[2].Enabled {
 		t.Fatalf("turning app lock off: changes = %+v", fix.changes)
 	}
