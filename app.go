@@ -81,6 +81,9 @@ func NewApp(
 	}
 	guard.Configure(app.loadLockSettings())
 	app.lock = guard
+	if err := app.dropUnfinishedLock(); err != nil {
+		log.Printf("mssh: app lock: %v", err)
+	}
 	app.transfers = files.NewTransfers(app.emitTransfer)
 	app.metrics = metrics.NewCollector(sessions.RunnerFor, app.emitMetrics, app.keepMinute)
 	app.probes = probe.NewProber(sessions.RunnerFor, app.emitProbe)

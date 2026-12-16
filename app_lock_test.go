@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"mssh/internal/applock"
 	"mssh/internal/session"
 	"mssh/internal/store"
 	"mssh/internal/vault"
@@ -187,6 +188,50 @@ func TestChangePassphraseNewCodeTurnOff(t *testing.T) {
 	}
 	if password, err := app.secrets.Get(connectionID); err != nil || password != "hunter2" {
 		t.Errorf("saved password after turning off: %q, %v", password, err)
+	}
+}
+
+func TestUnfinishedTurnOnIsDropped(t *testing.T) {
+	app, _ := newLockApp(t)
+	if _, err := app.StartAppLock(testPassphrase); err != nil {
+		t.Fatal(err)
+	}
+
+	again, err := NewApp(app.store, app.secrets, app.sessions, app.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := kinds(t, again); got[vault.KindDevice] != 1 || len(got) != 1 {
+		t.Fatalf("slots after a restart in the middle of turning on: %v", got)
+	}
+
+	turnOn(t, again)
+	third, err := NewApp(again.store, again.secrets, again.sessions, again.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := kinds(t, third); got[vault.KindPassphrase] != 1 || got[vault.KindRecovery] != 1 || got[vault.KindDevice] != 0 {
+		t.Fatalf("slots after a restart with app lock on: %v", got)
+	}
+}
+
+func TestSecurityChecksCountWrongTries(t *testing.T) {
+	app, _ := newLockApp(t)
+	turnOn(t, app)
+
+	for try := 1; try <= 6; try++ {
+		if _, err := app.NewRecoveryCode("not the passphrase"); !errors.Is(err, vault.ErrWrongKey) {
+			t.Fatalf("try %d: %v", try, err)
+		}
+	}
+	if err := app.ChangePassphrase(testPassphrase, "another long passphrase"); !errors.Is(err, applock.ErrTooSoon) {
+		t.Errorf("change passphrase right after six wrong tries: %v", err)
+	}
+	if _, err := app.TurnOffAppLock(testPassphrase); !errors.Is(err, applock.ErrTooSoon) {
+		t.Errorf("turn off right after six wrong tries: %v", err)
+	}
+	if !app.LockState().Enabled {
+		t.Error("app lock turned off while it had to wait")
 	}
 }
 

@@ -22,6 +22,7 @@ type Vault interface {
 	IsLocked() bool
 	UnlockWithPassphrase(passphrase []byte) error
 	UnlockWithRecoveryCode(code string) error
+	CheckPassphrase(passphrase []byte) error
 	HasDeviceSlot() (bool, error)
 }
 
@@ -103,6 +104,13 @@ func (guard *Guard) UnlockWithRecovery(code string) (State, error) {
 	return guard.attempt(func() error {
 		return guard.vault.UnlockWithRecoveryCode(code)
 	})
+}
+
+func (guard *Guard) CheckPassphrase(passphrase []byte) error {
+	_, err := guard.attempt(func() error {
+		return guard.vault.CheckPassphrase(passphrase)
+	})
+	return err
 }
 
 func (guard *Guard) ReportActivity() {

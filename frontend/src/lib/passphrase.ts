@@ -1,4 +1,4 @@
-import {errorMessage, WRONG_KEY} from '@/lib/api'
+import {errorMessage, TOO_SOON, WRONG_KEY} from '@/lib/api'
 
 export const MIN_PASSPHRASE_LENGTH = 12
 
@@ -33,5 +33,7 @@ function isRun(characters: string[]): boolean {
 
 export function passphraseError(err: unknown): string {
     const message = errorMessage(err)
-    return message.includes(WRONG_KEY) ? 'That passphrase is not right.' : message
+    if (message.includes(WRONG_KEY)) return 'That passphrase is not right.'
+    if (message.includes(TOO_SOON)) return 'Too many wrong tries. Wait a little, then try again.'
+    return message
 }

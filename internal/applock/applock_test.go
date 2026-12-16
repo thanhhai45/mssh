@@ -30,6 +30,14 @@ func (fake *fakeVault) UnlockWithRecoveryCode(code string) error {
 	return fake.open(code == rightCode)
 }
 
+func (fake *fakeVault) CheckPassphrase(passphrase []byte) error {
+	fake.tries++
+	if string(passphrase) != rightPassphrase {
+		return vault.ErrWrongKey
+	}
+	return nil
+}
+
 func (fake *fakeVault) HasDeviceSlot() (bool, error) { return fake.hasDevice, nil }
 
 func (fake *fakeVault) open(right bool) error {
@@ -123,6 +131,43 @@ func TestWrongTriesMustWait(t *testing.T) {
 	fix.guard.Lock("manual")
 	if state, _ := fix.guard.Unlock([]byte("wrong")); state.RetryAfter != 0 {
 		t.Error("the count of wrong tries did not start again after a right one")
+	}
+}
+
+func TestCheckSharesTheWrongTryCount(t *testing.T) {
+	fix := newFixture(t, true)
+
+	for try := 1; try <= freeAttempts+1; try++ {
+		if err := fix.guard.CheckPassphrase([]byte("wrong")); !errors.Is(err, vault.ErrWrongKey) {
+			t.Fatalf("try %d: err = %v", try, err)
+		}
+	}
+
+	triesBefore := fix.vault.tries
+	if err := fix.guard.CheckPassphrase([]byte(rightPassphrase)); !errors.Is(err, ErrTooSoon) {
+		t.Errorf("check before the wait is over: err = %v, want ErrTooSoon", err)
+	}
+	fix.guard.Lock("manual")
+	if _, err := fix.guard.Unlock([]byte(rightPassphrase)); !errors.Is(err, ErrTooSoon) {
+		t.Errorf("unlock before the wait is over: err = %v, want ErrTooSoon", err)
+	}
+	if fix.vault.tries != triesBefore {
+		t.Error("the vault was asked before the wait was over")
+	}
+
+	fix.clock.at = fix.clock.at.Add(time.Second)
+	if _, err := fix.guard.Unlock([]byte(rightPassphrase)); err != nil {
+		t.Fatal(err)
+	}
+	changes := len(fix.changes)
+	if err := fix.guard.CheckPassphrase([]byte(rightPassphrase)); err != nil {
+		t.Fatal(err)
+	}
+	if state := fix.guard.State(); state.Locked || state.RetryAfter != 0 {
+		t.Errorf("after a right check: state = %+v", state)
+	}
+	if len(fix.changes) != changes {
+		t.Error("a check sent a change")
 	}
 }
 

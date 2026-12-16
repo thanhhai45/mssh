@@ -166,7 +166,7 @@ func (app *App) ChangePassphrase(current string, next string) error {
 	nextSecret := []byte(next)
 	defer clear(nextSecret)
 
-	if err := app.vault.CheckPassphrase(currentSecret); err != nil {
+	if err := app.lock.CheckPassphrase(currentSecret); err != nil {
 		return err
 	}
 	old, err := app.slotIDs(vault.KindPassphrase)
@@ -191,7 +191,7 @@ func (app *App) NewRecoveryCode(passphrase string) (string, error) {
 	}
 	secret := []byte(passphrase)
 	defer clear(secret)
-	if err := app.vault.CheckPassphrase(secret); err != nil {
+	if err := app.lock.CheckPassphrase(secret); err != nil {
 		return "", err
 	}
 	old, err := app.slotIDs(vault.KindRecovery)
@@ -220,7 +220,7 @@ func (app *App) TurnOffAppLock(passphrase string) (applock.State, error) {
 	}
 	secret := []byte(passphrase)
 	defer clear(secret)
-	if err := app.vault.CheckPassphrase(secret); err != nil {
+	if err := app.lock.CheckPassphrase(secret); err != nil {
 		return applock.State{}, err
 	}
 	if _, err := app.vault.AddDeviceSlot(); err != nil {
@@ -255,6 +255,18 @@ func (app *App) SetAutoLock(idleMinutes int, onSleep bool) error {
 	}
 	app.lock.Configure(applock.Settings{IdleMinutes: idleMinutes, OnSleep: onSleep})
 	return nil
+}
+
+func (app *App) dropUnfinishedLock() error {
+	if app.lock.State().Enabled {
+		return nil
+	}
+	ids, err := app.slotIDs(vault.KindPassphrase, vault.KindRecovery)
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	log.Printf("mssh: app lock: removing %d slots left by a turn-on that did not finish", len(ids))
+	return app.removeSlotIDs(ids)
 }
 
 func (app *App) slotIDs(kinds ...string) ([]string, error) {
