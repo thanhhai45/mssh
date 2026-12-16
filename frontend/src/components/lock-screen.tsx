@@ -5,7 +5,7 @@ import {LockKeyhole} from 'lucide-react'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
 import {api, errorMessage, TOO_SOON, WRONG_KEY, type LockState} from '@/lib/api'
-import {lockNow, refreshLockState, useLockState} from '@/lib/lock-store'
+import {lockNow, markOpenedWithRecovery, refreshLockState, useLockState} from '@/lib/lock-store'
 import {isShortcut} from '@/lib/shortcuts'
 
 const LOCK_SCREEN = 'data-lock-screen'
@@ -101,6 +101,7 @@ function LockForm({state}: {state: LockState}) {
         try {
             if (mode === 'passphrase') await api.unlockApp(typed)
             else await api.unlockAppWithRecovery(typed)
+            markOpenedWithRecovery(mode === 'recovery')
         } catch (err) {
             const message = errorMessage(err)
             if (message.includes(WRONG_KEY)) {

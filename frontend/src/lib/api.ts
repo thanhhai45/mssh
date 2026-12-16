@@ -1,6 +1,6 @@
 import * as App from '../../wailsjs/go/main/App';
 import {EventsOn} from '../../wailsjs/runtime/runtime';
-import type {applock, docker, files, logs, metrics, probe, session, store, transport} from '../../wailsjs/go/models';
+import type {applock, docker, files, logs, metrics, probe, session, store, transport, vault} from '../../wailsjs/go/models';
 import {asSessionId, type SessionId} from './ids';
 
 /* ---------------- Types ---------------- */
@@ -14,6 +14,7 @@ export type ResolvedAWS = store.ResolvedAWS;
 export type SessionInfo = Omit<session.Info, 'sessionId'> & {sessionId: SessionId};
 export type AWSShellPreview = transport.AWSShellPreview;
 export type LockState = applock.State;
+export type SlotInfo = vault.SlotInfo;
 export type HostKeyPrompt = transport.HostKeyPrompt;
 export type SessionLogEntry = store.SessionLogEntry;
 export type SessionLogFilter = store.SessionLogFilter;
@@ -362,6 +363,14 @@ export const api = {
   unlockApp: (passphrase: string): Promise<LockState> => App.UnlockApp(passphrase),
   unlockAppWithRecovery: (code: string): Promise<LockState> => App.UnlockAppWithRecovery(code),
   reportActivity: (): Promise<void> => App.ReportActivity(),
+  lockSlots: (): Promise<SlotInfo[]> => App.LockSlots(),
+  startAppLock: (passphrase: string): Promise<string> => App.StartAppLock(passphrase),
+  finishAppLock: (): Promise<LockState> => App.FinishAppLock(),
+  cancelAppLock: (): Promise<void> => App.CancelAppLock(),
+  changePassphrase: (current: string, next: string): Promise<void> => App.ChangePassphrase(current, next),
+  newRecoveryCode: (passphrase: string): Promise<string> => App.NewRecoveryCode(passphrase),
+  turnOffAppLock: (passphrase: string): Promise<LockState> => App.TurnOffAppLock(passphrase),
+  setAutoLock: (idleMinutes: number, onSleep: boolean): Promise<void> => App.SetAutoLock(idleMinutes, onSleep),
 
   getAllSettings: ():Promise<Record<string, string>> => App.GetAllSettings(),
   setSetting: (key: string, value: string): Promise<void> => App.SetSetting(key, value),

@@ -1,6 +1,6 @@
 import * as React from 'react'
 import {Link, useRouterState} from '@tanstack/react-router'
-import {History, LockKeyhole, Palette} from 'lucide-react'
+import {History, LockKeyhole, Palette, ShieldCheck} from 'lucide-react'
 
 import {SidebarBrand} from '@/components/sidebar-brand'
 import {WorkspaceNav} from '@/components/workspace-nav'
@@ -55,6 +55,18 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
                                     <Link to="/themes">
                                         <Palette/>
                                         <span>Themes</span>
+                                    </Link>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton
+                                    asChild
+                                    isActive={pathname === '/security'}
+                                    tooltip="Security"
+                                >
+                                    <Link to="/security">
+                                        <ShieldCheck/>
+                                        <span>Security</span>
                                     </Link>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>

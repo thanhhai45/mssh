@@ -8,11 +8,16 @@ const ACTIVITY_EVENTS = ['keydown', 'pointerdown', 'wheel'] as const
 let state: LockState | null = null
 let started = false
 let lastReport = 0
+let openedWithRecovery = false
 const listeners = new Set<() => void>()
+
+function notify() {
+    for (const listener of listeners) listener()
+}
 
 function publish(next: LockState) {
     state = next
-    for (const listener of listeners) listener()
+    notify()
 }
 
 function reportActivity() {
@@ -45,6 +50,15 @@ function subscribe(listener: () => void): () => void {
 
 export function useLockState(): LockState | null {
     return useSyncExternalStore(subscribe, () => state)
+}
+
+export function useOpenedWithRecovery(): boolean {
+    return useSyncExternalStore(subscribe, () => openedWithRecovery)
+}
+
+export function markOpenedWithRecovery(opened: boolean) {
+    openedWithRecovery = opened
+    notify()
 }
 
 export function lockNow() {
