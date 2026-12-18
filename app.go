@@ -107,6 +107,10 @@ func (app *App) startup(startupContext context.Context) {
 	}
 }
 
+func (app *App) domReady(context.Context) {
+	fixSignalHandlers()
+}
+
 // shutdown runs before wails.Run returns, and so before main's deferred
 // st.Close: CloseAll can still write "app-quit" for every open session.
 func (app *App) shutdown(shutdownContext context.Context) {
