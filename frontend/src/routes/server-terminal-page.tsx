@@ -31,6 +31,7 @@ import {useLogs} from '@/lib/logs-store'
 import {useMetrics} from '@/lib/metrics-store'
 import {useSessionStatus} from '@/lib/session-status-store'
 import {isShortcut, label} from '@/lib/shortcuts'
+import {sessionNotice} from '@/lib/session-notice'
 import {useTabs} from '@/lib/tabs-store'
 import {useTransfers} from '@/lib/transfers-store'
 import {
@@ -259,7 +260,8 @@ export function ServerTerminalPage() {
         activeTab?.sessionId && state === 'error'
             ? statuses[activeTab.sessionId]?.message
             : undefined
-    const notice = localError ?? statusMessage ?? null
+    const rawNotice = localError ?? statusMessage ?? null
+    const notice = rawNotice === null ? null : sessionNotice(rawNotice)
     const showNotice = notice !== null && notice !== dismissed
 
     // Shown on the Files button, so a transfer still going is visible with the
@@ -299,9 +301,7 @@ export function ServerTerminalPage() {
 
             {showNotice && (
                 <div className="mx-4 mt-4 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-                    {/* pre-wrap because explainHandshakeFailure answers in
-                        paragraphs, and without it they run into one block. */}
-                    <p className="min-w-0 flex-1 whitespace-pre-wrap">{notice}</p>
+                    <p className="min-w-0 flex-1">{notice}</p>
                     <button
                         type="button"
                         onClick={() => {
