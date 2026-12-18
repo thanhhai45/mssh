@@ -34,6 +34,9 @@ export function HeaderBreadcrumb() {
     if (pathname === '/history') {
         return <Crumbs trail={['History']}/>
     }
+    if (pathname === '/security') {
+        return <Crumbs trail={['Security']}/>
+    }
     if (!match) {
         return <Crumbs trail={['Workspaces']}/>
     }

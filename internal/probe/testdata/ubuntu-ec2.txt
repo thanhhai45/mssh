@@ -1,0 +1,56 @@
+Welcome to the deploy box
+Linux
+@@os
+PRETTY_NAME="Ubuntu 24.04.1 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+VERSION="24.04.1 LTS (Noble Numbat)"
+ID=ubuntu
+ID_LIKE=debian
+@@kernel
+6.8.0-1018-aws
+@@architecture
+x86_64
+@@hostname
+ip-172-31-5-20
+@@cores
+4
+@@cpu
+model name	: Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz
+@@reboot
+yes
+@@instance
+t3.xlarge
+@@runtime ruby
+/home/deploy/.rbenv/shims/ruby
+ruby 3.3.5 (2024-09-03 revision ef084cc8f4) [x86_64-linux]
+@@runtime node
+/home/deploy/.nvm/versions/node/v20.17.0/bin/node
+v20.17.0
+@@runtime python
+/usr/bin/python3
+Python 3.12.3
+@@runtime php
+/home/deploy/.rbenv/shims/php
+rbenv: php: command not found
+@@runtime go
+/usr/local/go/bin/go
+go version go1.23.2 linux/amd64
+@@runtime java
+/usr/bin/java
+openjdk version "21.0.4" 2024-07-16
+@@runtime nginx
+/usr/sbin/nginx
+nginx version: nginx/1.24.0 (Ubuntu)
+@@runtime docker
+/usr/bin/docker
+Docker version 27.3.1, build ce12230
+@@runtime postgres
+/usr/bin/psql
+psql (PostgreSQL) 16.4 (Ubuntu 16.4-0ubuntu0.24.04.2)
+@@runtime mysql
+/usr/bin/mysql
+mysql  Ver 15.1 Distrib 10.11.8-MariaDB, for debian-linux-gnu (x86_64) using  EditLine wrapper
+@@runtime redis
+/snap/bin/redis-server
+Redis server v=7.2.4 sha=00000000:0 malloc=jemalloc-5.3.0 bits=64 build=f2b8b9e0a7e2d1c5

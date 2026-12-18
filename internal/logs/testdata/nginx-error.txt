@@ -1,0 +1,19 @@
+2026/11/29 13:33:10 [notice] 1#1: using the "epoll" event method
+2026/11/29 13:33:10 [notice] 1#1: nginx/1.31.5
+2026/11/29 13:33:10 [notice] 1#1: built by gcc 15.2.0 (Alpine 15.2.0) 
+2026/11/29 13:33:10 [notice] 1#1: OS: Linux 7.2.12-orbstack-00394-gbecdd6130068
+2026/11/29 13:33:10 [notice] 1#1: getrlimit(RLIMIT_NOFILE): 20480:1048576
+2026/11/29 13:33:10 [notice] 1#1: start worker processes
+2026/11/29 13:33:10 [notice] 1#1: start worker process 20
+2026/11/29 13:33:10 [notice] 1#1: start worker process 21
+2026/11/29 13:33:10 [notice] 1#1: start worker process 22
+2026/11/29 13:33:10 [notice] 1#1: start worker process 23
+2026/11/29 13:33:10 [notice] 1#1: start worker process 24
+2026/11/29 13:33:10 [notice] 1#1: start worker process 25
+2026/11/29 13:33:10 [notice] 1#1: start worker process 26
+2026/11/29 13:33:10 [notice] 1#1: start worker process 27
+2026/11/29 13:33:12 [error] 22#22: *3 open() "/usr/share/nginx/html/missing" failed (2: No such file or directory), client: 192.168.215.1, server: , request: "GET /missing HTTP/1.1", host: "127.0.0.1:18080"
+2026/11/29 13:33:12 [error] 23#23: *4 open() "/usr/share/nginx/html/wp-login.php" failed (2: No such file or directory), client: 192.168.215.1, server: , request: "GET /wp-login.php HTTP/1.1", host: "127.0.0.1:18080"
+2026/11/29 13:33:12 [error] 24#24: *5 connect() failed (111: Connection refused) while connecting to upstream, client: 192.168.215.1, server: , request: "GET /api/orders HTTP/1.1", upstream: "http://127.0.0.1:9/api/orders", host: "127.0.0.1:18080"
+2026/11/29 13:33:12 [error] 25#25: *7 open() "/usr/share/nginx/html/favicon.ico" failed (2: No such file or directory), client: 192.168.215.1, server: , request: "GET /favicon.ico HTTP/1.1", host: "127.0.0.1:18080"
+2026/11/29 13:33:12 [error] 26#26: *8 connect() failed (111: Connection refused) while connecting to upstream, client: 192.168.215.1, server: , request: "POST /api/orders HTTP/1.1", upstream: "http://127.0.0.1:9/api/orders", host: "127.0.0.1:18080"

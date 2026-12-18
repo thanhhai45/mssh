@@ -1,0 +1,2 @@
+{"BlockIO":"15.2MB / 0B","CPUPerc":"0.70%","Container":"mssh-fixture-cache","ID":"96ac95a165bf","MemPerc":"0.20%","MemUsage":"4.043MiB / 1.931GiB","Name":"mssh-fixture-cache","NetIO":"1.34kB / 126B","PIDs":"6"}
+{"BlockIO":"81.6MB / 0B","CPUPerc":"0.17%","Container":"mssh-fixture-web","ID":"3e5fe14971ed","MemPerc":"0.43%","MemUsage":"8.531MiB / 1.931GiB","Name":"mssh-fixture-web","NetIO":"1.15kB / 126B","PIDs":"7"}

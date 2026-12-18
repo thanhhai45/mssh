@@ -7,16 +7,30 @@ import (
 	"runtime"
 	"testing"
 	"time"
+
+	"mssh/internal/vault"
 )
 
-// openTest opens a throwaway database inside the test's temp dir.
+// openTest opens a throwaway database inside the test's temp dir, with an
+// unlocked vault attached, the way main sets it up.
 func openTest(t *testing.T) *Store {
 	t.Helper()
-	s, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	return openTestAt(t, filepath.Join(t.TempDir(), "test.db"))
+}
+
+func openTestAt(t *testing.T, path string) *Store {
+	t.Helper()
+	s, err := Open(path)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
 	t.Cleanup(func() { _ = s.Close() })
+
+	secretsVault := vault.New(s, vault.NewMemoryDeviceKey())
+	if err := secretsVault.Initialize(); err != nil {
+		t.Fatalf("vault Initialize: %v", err)
+	}
+	s.UseSealer(secretsVault)
 	return s
 }
 
@@ -40,7 +54,7 @@ func TestDefaultPath(t *testing.T) {
 func TestOpenCreatesSchema(t *testing.T) {
 	s := openTest(t)
 
-	for _, table := range []string{"workspaces", "connections", "settings", "connection_secrets", "workspace_secrets", "session_log"} {
+	for _, table := range []string{"workspaces", "connections", "settings", "connection_secrets", "workspace_secrets", "session_log", "vault_key_slots"} {
 		var name string
 		err := s.db.QueryRow(
 			`SELECT name FROM sqlite_master WHERE type='table' AND name=?`, table,

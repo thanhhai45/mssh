@@ -1,7 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/ibm-plex-sans";
+@import "@fontsource-variable/jetbrains-mono";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -11,7 +12,16 @@ body {
 
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-sans: 'IBM Plex Sans Variable', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --text-xs: 0.875rem;
+    --text-xs--line-height: 1.25rem;
+    --color-surface: var(--surface);
+    --color-surface-sunken: var(--surface-sunken);
+    --color-ok: var(--ok);
+    --color-warn: var(--warn);
+    --color-bad: var(--bad);
+    --color-info: var(--info);
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -53,73 +63,88 @@ body {
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    /* Light: the same navy family as dark, turned the other way round, so
+       the two read as one app. The design only drew dark; this is derived. */
+    --background: #EEF2F7;
+    --foreground: #152030;
+    --surface: #F8FAFC;
+    --surface-sunken: #E6EBF2;
+    --card: #FFFFFF;
+    --card-foreground: #152030;
+    --popover: #FFFFFF;
+    --popover-foreground: #152030;
+    --primary: #6E5CE6;
+    --primary-foreground: #FFFFFF;
+    --secondary: #E2E8F0;
+    --secondary-foreground: #152030;
+    --muted: #E2E8F0;
+    --muted-foreground: #5B6B80;
+    --accent: #E2E8F0;
+    --accent-foreground: #152030;
+    --destructive: #D4472F;
+    --border: rgba(21, 32, 48, 0.12);
+    --input: rgba(21, 32, 48, 0.2);
+    --ring: #6E5CE6;
+    --ok: #2E9E6B;
+    --warn: #B7811C;
+    --bad: #D4472F;
+    --info: #2F86C8;
+    --chart-1: #6E5CE6;
+    --chart-2: #2F86C8;
+    --chart-3: #2E9E6B;
+    --chart-4: #B7811C;
+    --chart-5: #D4472F;
+    --radius: 0.5rem;
+    --sidebar: #F8FAFC;
+    --sidebar-foreground: #33445A;
+    --sidebar-primary: #6E5CE6;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: rgba(110, 92, 230, 0.12);
+    --sidebar-accent-foreground: #152030;
+    --sidebar-border: rgba(21, 32, 48, 0.12);
+    --sidebar-ring: #6E5CE6;
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
-    --terminal-background: #282a36;
+    /* From docs/mssh app redesign.html, screens 1–9. */
+    --background: #0A1018;          /* the window, around the panels */
+    --foreground: #DCE4EE;
+    --surface: #152030;             /* the main panel: header, tabs, terminal */
+    --surface-sunken: #121B29;      /* the metrics bar under the terminal */
+    --card: #1A2535;                /* blocks on Server, Docker, Setup */
+    --card-foreground: #DCE4EE;
+    --popover: #172233;
+    --popover-foreground: #DCE4EE;
+    --primary: #9B8CFF;             /* default accent; a workspace colour overrides it */
+    --primary-foreground: #101823;
+    --secondary: #1E2B3E;           /* the selected segment in the subnav */
+    --secondary-foreground: #FFFFFF;
+    --muted: #1E2B3E;
+    --muted-foreground: #8FA1B7;
+    --accent: #1E2B3E;
+    --accent-foreground: #FFFFFF;
+    --destructive: #F0705A;
+    --border: rgba(160, 185, 215, 0.12);
+    --input: rgba(160, 185, 215, 0.22);
+    --ring: #9B8CFF;
+    --ok: #4FBF8A;
+    --warn: #E9B44C;
+    --bad: #F0705A;
+    --info: #6FB8F0;
+    --chart-1: #9B8CFF;
+    --chart-2: #6FB8F0;
+    --chart-3: #4FBF8A;
+    --chart-4: #E9B44C;
+    --chart-5: #F0705A;
+    --sidebar: #111A27;
+    --sidebar-foreground: #C3CFDD;
+    --sidebar-primary: #9B8CFF;
+    --sidebar-primary-foreground: #101823;
+    --sidebar-accent: rgba(155, 140, 255, 0.16);
+    --sidebar-accent-foreground: #FFFFFF;
+    --sidebar-border: rgba(160, 185, 215, 0.12);
+    --sidebar-ring: #9B8CFF;
+    --terminal-background: #152030;
 }
 
 @layer base {
@@ -127,7 +152,7 @@ body {
     @apply border-border outline-ring/50;
     }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground text-base;
     }
   html {
     @apply font-sans;

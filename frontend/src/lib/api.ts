@@ -1,6 +1,6 @@
 import * as App from '../../wailsjs/go/main/App';
 import {EventsOn} from '../../wailsjs/runtime/runtime';
-import type {files, session, store, transport} from '../../wailsjs/go/models';
+import type {applock, docker, files, logs, metrics, probe, session, store, transport, vault} from '../../wailsjs/go/models';
 import {asSessionId, type SessionId} from './ids';
 
 /* ---------------- Types ---------------- */
@@ -13,6 +13,8 @@ export type ParsedSSHCommand = store.ParsedSSHCommand;
 export type ResolvedAWS = store.ResolvedAWS;
 export type SessionInfo = Omit<session.Info, 'sessionId'> & {sessionId: SessionId};
 export type AWSShellPreview = transport.AWSShellPreview;
+export type LockState = applock.State;
+export type SlotInfo = vault.SlotInfo;
 export type HostKeyPrompt = transport.HostKeyPrompt;
 export type SessionLogEntry = store.SessionLogEntry;
 export type SessionLogFilter = store.SessionLogFilter;
@@ -24,7 +26,61 @@ export type Transfer = Omit<files.Transfer, 'sessionId' | 'direction' | 'state'>
   direction: 'download' | 'upload';
   state: TransferState;
 };
+export type MetricsState = 'live' | 'stale' | 'unsupported' | 'no-commands' | 'stopped';
+export type MetricsPoint = metrics.Point;
+export type MetricsDisk = metrics.Disk;
+export type MetricsSample = Omit<metrics.Sample, 'at' | 'load' | 'corePercents' | 'disks' | 'convertValues'> & {
+  at: string;
+  load: [number, number, number];
+  corePercents: number[] | null;
+  disks: MetricsDisk[] | null;
+};
+export type MetricsUpdate = {
+  connectionId: string;
+  state: MetricsState;
+  message: string;
+  sample: MetricsSample | null;
+  point: MetricsPoint | null;
+};
+export type MachineMetricsView = {latest: MetricsUpdate | null; history: MetricsPoint[]};
+export type DiskForecast = metrics.Forecast;
+export type TopProcess = metrics.Process;
+export type ProbeState = 'probing' | 'ready' | 'unsupported' | 'no-commands' | 'failed';
+export type ProbeRuntime = probe.Runtime;
+export type ProbeMachine = Omit<probe.Machine, 'runtimes' | 'convertValues'> & {runtimes: ProbeRuntime[]};
+export type ProbeUpdates = Omit<probe.Updates, 'security'> & {security: number | null};
+export type ProbeReport = {
+  connectionId: string;
+  state: ProbeState;
+  message: string;
+  machine: ProbeMachine | null;
+  updates: ProbeUpdates | null;
+  checkingUpdates: boolean;
+  probedAt: string;
+};
 /** Where a workspace's AWS credentials come from. Must match store.AWSCredentials* in Go. */
+export type LogSourceKind = 'file' | 'systemd' | 'docker';
+export type LogSource = Omit<store.LogSource, 'kind'> & {kind: LogSourceKind};
+export type LogSourceInput = Omit<store.LogSourceInput, 'kind'> & {kind: LogSourceKind};
+export type LogLevel = 'err' | 'warn' | 'info';
+export type LogLine = Omit<logs.Line, 'level'> & {level: LogLevel};
+export type LogsState = 'starting' | 'live' | 'ended' | 'needs-password' | 'no-commands' | 'failed';
+export type LogsUpdate = Omit<logs.Update, 'state' | 'lines' | 'convertValues'> & {state: LogsState; lines: LogLine[]};
+export type LogPreviewState = 'ready' | 'invalid' | 'needs-password' | 'no-commands' | 'failed';
+export type LogPreview = {state: LogPreviewState; message: string; lines: LogLine[]};
+export type DockerState = 'ready' | 'unavailable' | 'no-commands' | 'failed' | 'stopped';
+export type DockerContainer = docker.Container;
+export type DockerStats = docker.Stats;
+export type DockerPoint = docker.Point;
+export type DockerUpdate = Omit<docker.Update, 'state' | 'containers' | 'stats' | 'convertValues'> & {
+  state: DockerState;
+  containers: DockerContainer[];
+  stats: DockerStats[];
+};
+export type DockerSnapshot = {latest: DockerUpdate; history: Record<string, DockerPoint[]>};
+export type DockerAction = 'start' | 'stop' | 'restart';
+export type ContainerDetails = Omit<docker.Details, 'logs' | 'mounts'> & {mounts: docker.Mount[]};
+export type ContainerView = {details: ContainerDetails; lines: LogLine[]};
 export type AWSCredentialsSource = 'cli' | 'stored';
 
 /** Go sends these as plain strings. These are the sets it actually accepts. */
@@ -55,6 +111,8 @@ export const PASSWORD_REQUIRED = 'password required';
  * not an error to show, but a question to ask, the way ssh asks yes/no.
  */
 export const HOST_KEY_QUESTION = 'mssh:host-key:';
+export const WRONG_KEY = 'does not open this vault';
+export const TOO_SOON = 'too many wrong tries';
 
 export const CONNECTION_KINDS: ConnectionKind[] = ['ssh', 'ssm', 'ssm-ssh', 'ssh-config'];
 export const AUTH_METHODS: AuthMethod[] = ['agent', 'key', 'password'];
@@ -209,7 +267,7 @@ export const api = {
   moveConnection: (id: string, toWorkspaceId: string): Promise<void> => App.MoveConnection(id, toWorkspaceId),
   parseSSHCommand: (command: string): Promise<ParsedSSHCommand> => App.ParseSSHCommand(command),
   resolveAWS: (connectionId: string): Promise<ResolvedAWS> => App.ResolveAWSForConnection(connectionId),
-  
+
   /** Secrets go in and never come back: there is deliberately no getter. */
   setWorkspaceAWSSecret: (workspaceId: string, secretAccessKey: string, sessionToken: string): Promise<void> =>
     App.SetWorkspaceAWSSecret(workspaceId, secretAccessKey, sessionToken),
@@ -259,6 +317,60 @@ export const api = {
   cancelTransfer: (id: string): Promise<void> => App.CancelTransfer(id),
   /** Every transfer of this run, newest first: to rebuild the list after a reload. */
   listTransfers: (): Promise<Transfer[]> => App.ListTransfers() as Promise<Transfer[]>,
+  createRemoteFile: (sessionId: SessionId, dir: string, name: string): Promise<RemoteEntry> =>
+    App.CreateRemoteFile(sessionId, dir, name),
+  deleteRemoteFile: (sessionId: SessionId, remotePath: string): Promise<void> =>
+    App.DeleteRemoteFile(sessionId, remotePath),
+
+  metricsOf: (connectionId: string): Promise<MachineMetricsView> =>
+    App.MetricsOf(connectionId) as unknown as Promise<MachineMetricsView>,
+  probeOf: (connectionId: string): Promise<ProbeReport | null> =>
+    App.ProbeOf(connectionId) as unknown as Promise<ProbeReport | null>,
+  topProcesses: (connectionId: string): Promise<TopProcess[]> => App.TopProcesses(connectionId),
+  metricsHistory: (connectionId: string, minutes: number): Promise<MetricsPoint[]> =>
+    App.MetricsHistory(connectionId, minutes),
+  diskForecast: (connectionId: string): Promise<DiskForecast | null> =>
+    App.DiskForecast(connectionId) as Promise<DiskForecast | null>,
+
+  listLogSources: (connectionId: string): Promise<LogSource[]> =>
+    App.ListLogSources(connectionId) as Promise<LogSource[]>,
+  createLogSource: (connectionId: string, input: LogSourceInput): Promise<LogSource> =>
+    App.CreateLogSource(connectionId, input) as Promise<LogSource>,
+  updateLogSource: (id: string, input: LogSourceInput): Promise<LogSource> =>
+    App.UpdateLogSource(id, input) as Promise<LogSource>,
+  deleteLogSource: (id: string): Promise<void> => App.DeleteLogSource(id),
+  logSourceCommand: (input: LogSourceInput): Promise<string> => App.LogSourceCommand(input),
+  previewLogSource: (connectionId: string, input: LogSourceInput): Promise<LogPreview> =>
+    App.PreviewLogSource(connectionId, input) as unknown as Promise<LogPreview>,
+  followLogSource: (connectionId: string, sourceId: string): Promise<LogsUpdate> =>
+    App.FollowLogSource(connectionId, sourceId) as unknown as Promise<LogsUpdate>,
+  logsOf: (connectionId: string): Promise<LogsUpdate | null> =>
+    App.LogsOf(connectionId) as unknown as Promise<LogsUpdate | null>,
+  stopLogs: (connectionId: string): Promise<void> => App.StopLogs(connectionId),
+  clearLogs: (connectionId: string): Promise<void> => App.ClearLogs(connectionId),
+
+  watchDocker: (connectionId: string): Promise<void> => App.WatchDocker(connectionId),
+  unwatchDocker: (connectionId: string): Promise<void> => App.UnwatchDocker(connectionId),
+  dockerOf: (connectionId: string): Promise<DockerSnapshot | null> =>
+    App.DockerOf(connectionId) as unknown as Promise<DockerSnapshot | null>,
+  containerDetails: (connectionId: string, name: string): Promise<ContainerView> =>
+    App.ContainerDetails(connectionId, name) as unknown as Promise<ContainerView>,
+  containerAction: (connectionId: string, name: string, action: DockerAction): Promise<void> =>
+    App.ContainerAction(connectionId, name, action),
+
+  lockState: (): Promise<LockState> => App.LockState(),
+  lockApp: (): Promise<void> => App.LockApp(),
+  unlockApp: (passphrase: string): Promise<LockState> => App.UnlockApp(passphrase),
+  unlockAppWithRecovery: (code: string): Promise<LockState> => App.UnlockAppWithRecovery(code),
+  reportActivity: (): Promise<void> => App.ReportActivity(),
+  lockSlots: (): Promise<SlotInfo[]> => App.LockSlots(),
+  startAppLock: (passphrase: string): Promise<string> => App.StartAppLock(passphrase),
+  finishAppLock: (): Promise<LockState> => App.FinishAppLock(),
+  cancelAppLock: (): Promise<void> => App.CancelAppLock(),
+  changePassphrase: (current: string, next: string): Promise<void> => App.ChangePassphrase(current, next),
+  newRecoveryCode: (passphrase: string): Promise<string> => App.NewRecoveryCode(passphrase),
+  turnOffAppLock: (passphrase: string): Promise<LockState> => App.TurnOffAppLock(passphrase),
+  setAutoLock: (idleMinutes: number, onSleep: boolean): Promise<void> => App.SetAutoLock(idleMinutes, onSleep),
 
   getAllSettings: ():Promise<Record<string, string>> => App.GetAllSettings(),
   setSetting: (key: string, value: string): Promise<void> => App.SetSetting(key, value),
@@ -267,7 +379,7 @@ export const api = {
 
 /* ---------------- Events ---------------- */
 /** Subscribes to one session's output. Returns the unsubscribe function.
- * 
+ *
  * Keyed by session, not by connection: a tab that reconnects gets a new id,
  * and output from the old session must not land in it.
 */
@@ -286,6 +398,47 @@ export function onSessionStatus(handler: (status: SessionStatus) => void): () =>
  */
 export function onTransferChanged(handler: (transfer: Transfer) => void): () => void {
   return EventsOn('transfer:changed', handler);
+}
+
+export function onMetrics(connectionId: string, handler: (update: MetricsUpdate) => void): () => void {
+  return EventsOn('metrics:' + connectionId, handler);
+}
+
+export function onProbe(connectionId: string, handler: (report: ProbeReport) => void): () => void {
+  return EventsOn('probe:' + connectionId, handler);
+}
+
+export function onLogs(connectionId: string, handler: (update: LogsUpdate) => void): () => void {
+  return EventsOn('logs:' + connectionId, handler);
+}
+
+export function onDocker(connectionId: string, handler: (update: DockerUpdate) => void): () => void {
+  return EventsOn('docker:' + connectionId, handler);
+}
+
+export function onLockChanged(handler: (state: LockState) => void): () => void {
+  return EventsOn('applock:changed', handler);
+}
+
+export type RemoteFileFailure = {
+  kind: 'permission' | 'exists' | 'directory' | 'notFound' | 'badName' | 'other';
+  detail: string;
+};
+
+const REMOTE_FILE_FAILURES: [string, RemoteFileFailure['kind']][] = [
+  ['permission denied: ', 'permission'],
+  ['already exists: ', 'exists'],
+  ['is a directory: ', 'directory'],
+  ['not found: ', 'notFound'],
+  ['bad file name: ', 'badName'],
+];
+
+export function remoteFileFailure(err: unknown): RemoteFileFailure {
+  const message = errorMessage(err);
+  for (const [prefix, kind] of REMOTE_FILE_FAILURES) {
+    if (message.startsWith(prefix)) return {kind, detail: message.slice(prefix.length)};
+  }
+  return {kind: 'other', detail: message};
 }
 
 /** Wails rejects with a bare string, not an Error. Normalise it for the UI. */
@@ -308,4 +461,3 @@ export function sessionDotClass(state: SessionState | undefined): string {
       return 'bg-muted-foreground/30';
   }
 }
-

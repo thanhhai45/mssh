@@ -1,0 +1,13 @@
+Darwin
+@@stat
+@@meminfo
+@@loadavg
+@@uptime
+@@netdev
+@@df
+Filesystem     1024-blocks      Used Available Capacity  Mounted on
+/dev/disk3s1s1   482797652  10954864 233012540     5%    /
+devfs                  217       217         0   100%    /dev
+@@dfi
+Filesystem     1024-blocks      Used Available Capacity iused      ifree %iused  Mounted on
+/dev/disk3s1s1   482797652  10954864 233012540     5%  404167 2330125400    0%   /

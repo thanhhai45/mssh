@@ -1,0 +1,32 @@
+Linux
+@@stat
+cpu  50000 0 20000 900000 3000 0 500 0 0 0
+cpu0 25000 0 10000 450000 1500 0 250 0 0 0
+cpu1 25000 0 10000 450000 1500 0 250 0 0 0
+@@meminfo
+MemTotal:        8048576 kB
+MemFree:         2048576 kB
+MemAvailable:    5048576 kB
+Buffers:          100000 kB
+Cached:          2500000 kB
+SwapTotal:             0 kB
+SwapFree:              0 kB
+SReclaimable:     200000 kB
+@@loadavg
+1.20 1.10 1.00 3/512 999
+@@uptime
+5000.00 9000.00
+@@netdev
+@@df
+Filesystem     1024-blocks     Used Available Capacity Mounted on
+overlay           61255492 20480000  37637356      36% /
+tmpfs                65536        0     65536       0% /dev
+shm                  65536        0     65536       0% /dev/shm
+/dev/vda1         61255492 20480000  37637356      36% /etc/hosts
+/dev/vda1         61255492 20480000  37637356      36% /etc/hostname
+tmpfs              4024288        0   4024288       0% /proc/acpi
+@@dfi
+Filesystem      Inodes  IUsed   IFree IUse% Mounted on
+overlay        3907584 245678 3661906    7% /
+tmpfs          1006072     17 1006055    1% /dev
+/dev/vda1      3907584 245678 3661906    7% /etc/hosts

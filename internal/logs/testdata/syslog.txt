@@ -1,0 +1,7 @@
+2026-11-29T13:40:01.512345+00:00 web-1 CRON[2231]: (root) CMD (command -v debian-sa1 > /dev/null && debian-sa1 1 1)
+2026-11-29T13:40:17.004113+00:00 web-1 kernel: [812345.123456] Out of memory: Killed process 1204 (ruby) total-vm:2048000kB
+2026-11-29T13:40:18.220981+00:00 web-1 sshd[2290]: Accepted publickey for deploy from 203.0.113.7 port 51022 ssh2: ED25519 SHA256:Zx9
+2026-11-29T13:40:19.100002+00:00 web-1 sshd[2301]: error: kex_exchange_identification: Connection closed by remote host
+2026-11-29T13:40:20.441200+00:00 web-1 systemd-resolved[640]: Using degraded feature set UDP instead of UDP+EDNS0 for DNS server 1.1.1.1.
+2026-11-29T13:40:21.000000+00:00 web-1 dockerd[733]: time="2026-11-29T13:40:21.000000000Z" level=warning msg="Health check for container 3f4e failed"
+2026-11-29T13:40:22.120000+00:00 web-1 tạo-báo-cáo[2400]: Báo cáo đã xong — ERROR không có

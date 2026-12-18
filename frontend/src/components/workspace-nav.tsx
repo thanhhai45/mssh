@@ -73,7 +73,7 @@ function ConnectionDot({connectionId}: {connectionId: string}) {
             {/* Only from two tabs up. Visiting a machine opens one empty tab,
                 so a "1" on every row you have ever clicked says nothing. */}
             {summary.count > 1 && (
-                <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
+                <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
                     {summary.count}
                 </span>
             )}

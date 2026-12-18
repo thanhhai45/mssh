@@ -4,11 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"mssh/internal/applock"
+	"mssh/internal/docker"
 	"mssh/internal/files"
+	"mssh/internal/logs"
+	"mssh/internal/metrics"
+	"mssh/internal/probe"
 	"mssh/internal/secrets"
 	"mssh/internal/session"
 	"mssh/internal/store"
 	"mssh/internal/transport"
+	"mssh/internal/vault"
 	"os"
 	"path"
 	"path/filepath"
@@ -38,34 +45,81 @@ type App struct {
 	// File transfers live here rather than in a page, so they keep going while
 	// the user moves around the app.
 	transfers *files.Transfers
+
+	metrics *metrics.Collector
+	probes  *probe.Prober
+	logs    *logs.Follower
+	docker  *docker.Watcher
+
+	vault      *vault.Vault
+	lock       *applock.Guard
+	slotsMutex sync.Mutex
+}
+
+type MachineMetrics struct {
+	Latest  *metrics.Update `json:"latest"`
+	History []metrics.Point `json:"history"`
 }
 
 // NewApp creates a new App application struct
-func NewApp(dataStore *store.Store, vault secrets.Vault, sessions *session.Manager) *App {
+func NewApp(
+	dataStore *store.Store,
+	passwords secrets.Vault,
+	sessions *session.Manager,
+	secretsVault *vault.Vault,
+) (*App, error) {
 	app := &App{
 		store:           dataStore,
-		secrets:         vault,
+		secrets:         passwords,
 		sessions:        sessions,
 		pendingHostKeys: make(map[string]*transport.UnknownHostKeyError),
+		vault:           secretsVault,
+	}
+	guard, err := applock.New(secretsVault, app.emitLock)
+	if err != nil {
+		return nil, err
+	}
+	guard.Configure(app.loadLockSettings())
+	app.lock = guard
+	if err := app.dropUnfinishedLock(); err != nil {
+		log.Printf("mssh: app lock: %v", err)
 	}
 	app.transfers = files.NewTransfers(app.emitTransfer)
-	return app
+	app.metrics = metrics.NewCollector(sessions.RunnerFor, app.emitMetrics, app.keepMinute)
+	app.probes = probe.NewProber(sessions.RunnerFor, app.emitProbe)
+	app.logs = logs.NewFollower(sessions.RunnerFor, app.emitLogs)
+	app.docker = docker.NewWatcher(sessions.RunnerFor, app.emitDocker)
+	return app, nil
 }
 
 // startup is called when the app starts. The context is saved
 // so we can call the runtime methods
 func (app *App) startup(startupContext context.Context) {
 	app.appContext = startupContext
+	app.lock.Start()
 
 	// Running the user's login shell costs most of a second. Do it now, in the
 	// background, rather than when somebody is waiting for a connection.
 	transport.WarmShellEnvironment()
+
+	if _, err := app.store.PruneMetricSamples(time.Now().Add(-metricsKeptFor).UnixMilli()); err != nil {
+		log.Printf("metrics: %v", err)
+	}
+}
+
+func (app *App) domReady(context.Context) {
+	fixSignalHandlers()
 }
 
 // shutdown runs before wails.Run returns, and so before main's deferred
 // st.Close: CloseAll can still write "app-quit" for every open session.
 func (app *App) shutdown(shutdownContext context.Context) {
+	app.lock.Stop()
 	// Transfers first: removing a partial upload needs its session still open.
+	app.metrics.StopAll()
+	app.probes.StopAll()
+	app.logs.StopAll()
+	app.docker.StopAll()
 	app.transfers.CancelAll()
 	app.sessions.CloseAll()
 }
@@ -101,6 +155,7 @@ func (app *App) DeleteWorkspace(id string) error {
 		// Every tab of every machine in here is about to point at nothing.
 		app.stopTransfersOfConnection(c.ID)
 		app.sessions.CloseConnection(c.ID)
+		app.probes.Forget(c.ID)
 	}
 	return nil
 }
@@ -128,7 +183,11 @@ func (app *App) CreateConnection(workspaceID string, input store.ConnectionInput
 
 // UpdateConnection overwrites the editable fields of a connection.
 func (app *App) UpdateConnection(id string, input store.ConnectionInput) (store.Connection, error) {
-	return app.store.UpdateConnection(id, input)
+	updated, err := app.store.UpdateConnection(id, input)
+	if err == nil {
+		app.probes.Forget(id)
+	}
+	return updated, err
 }
 
 // DeleteConnection removes one connection.
@@ -140,6 +199,9 @@ func (app *App) DeleteConnection(id string) error {
 	// with nothing in the UI able to reach it.
 	app.stopTransfersOfConnection(id)
 	app.sessions.CloseConnection(id)
+	app.probes.Forget(id)
+	app.logs.Stop(id)
+	app.docker.Forget(id)
 	return nil
 }
 
@@ -378,6 +440,9 @@ func (app *App) ConnectSession(
 	cols uint16,
 	rows uint16,
 ) (string, error) {
+	if err := app.requireUnlocked(); err != nil {
+		return "", err
+	}
 	connection, err := app.store.GetConnection(connectionID)
 	if err != nil {
 		return "", err
@@ -459,10 +524,16 @@ func (app *App) ConnectSession(
 	_ = app.store.MarkConnectionUsed(connectionID)
 
 	app.emitSessionStatus(sessionID, connectionID, "connected", "")
+	app.metrics.Start(connectionID)
+	app.probes.Probe(connectionID)
+	app.docker.CheckOnce(connectionID)
 	return sessionID, nil
 }
 
 func (app *App) WriteToSession(sessionID string, data string) error {
+	if err := app.requireUnlocked(); err != nil {
+		return err
+	}
 	return app.sessions.Write(sessionID, []byte(data))
 }
 
@@ -480,6 +551,9 @@ func (app *App) DisconnectSession(sessionID string) error {
 		return err
 	}
 	app.emitSessionStatus(sessionID, connectionID, "disconnected", "")
+	if _, err := app.sessions.RunnerFor(connectionID); err != nil && !errors.Is(err, transport.ErrNoCommands) {
+		app.docker.Forget(connectionID)
+	}
 	return nil
 }
 
@@ -529,12 +603,37 @@ func (app *App) ListRemoteDirectory(sessionID string, dir string) (files.Listing
 	return files.List(client, dir)
 }
 
+func (app *App) CreateRemoteFile(sessionID string, dir string, name string) (files.Entry, error) {
+	if err := app.requireUnlocked(); err != nil {
+		return files.Entry{}, err
+	}
+	client, err := app.sftpClient(sessionID)
+	if err != nil {
+		return files.Entry{}, err
+	}
+	return files.CreateEmptyFile(client, dir, name)
+}
+
+func (app *App) DeleteRemoteFile(sessionID string, remotePath string) error {
+	if err := app.requireUnlocked(); err != nil {
+		return err
+	}
+	client, err := app.sftpClient(sessionID)
+	if err != nil {
+		return err
+	}
+	return files.DeleteFile(client, remotePath)
+}
+
 // DownloadFile asks where to save a remote file, then starts copying it there.
 // It returns the transfer at once, or one with an empty id when the user
 // cancelled the dialog - not an error. Progress arrives as "transfer:changed".
 func (app *App) DownloadFile(sessionID string, remotePath string) (files.Transfer, error) {
 	// Before the dialog: a session that cannot transfer should say so before
 	// the user has chosen where to put the file.
+	if err := app.requireUnlocked(); err != nil {
+		return files.Transfer{}, err
+	}
 	client, err := app.sftpClient(sessionID)
 	if err != nil {
 		return files.Transfer{}, err
@@ -558,6 +657,9 @@ func (app *App) DownloadFile(sessionID string, remotePath string) (files.Transfe
 // The files are picked in a native dialog here rather than named by the page:
 // the frontend can ask for an upload, but never point at a local path itself.
 func (app *App) UploadFiles(sessionID string, remoteDir string) ([]files.Transfer, error) {
+	if err := app.requireUnlocked(); err != nil {
+		return nil, err
+	}
 	client, err := app.sftpClient(sessionID)
 	if err != nil {
 		return nil, err
@@ -678,4 +780,240 @@ func (app *App) SetSetting(key string, value string) error {
 // DeleteSetting
 func (app *App) DeleteSetting(key string) error {
 	return app.store.DeleteSetting(key)
+}
+
+func (app *App) MetricsOf(connectionID string) MachineMetrics {
+	view := MachineMetrics{History: app.metrics.History(connectionID)}
+	if latest, found := app.metrics.Latest(connectionID); found {
+		view.Latest = &latest
+	}
+	if view.History == nil {
+		view.History = []metrics.Point{}
+	}
+	return view
+}
+
+const (
+	metricsKeptFor      = 7 * 24 * time.Hour
+	historyLongest      = 6 * 60
+	forecastLooksBackOn = 24 * time.Hour
+)
+
+func (app *App) keepMinute(minute metrics.Minute) {
+	err := app.store.RecordMetricSample(store.MetricSample{
+		ConnectionID:           minute.ConnectionID,
+		At:                     minute.At,
+		CPU:                    minute.CPU,
+		Memory:                 minute.Memory,
+		DiskRoot:               minute.DiskRoot,
+		DiskRootUsedBytes:      int64(minute.DiskRootUsedBytes),
+		DiskRootAvailableBytes: int64(minute.DiskRootAvailableBytes),
+		Received:               minute.Received,
+		Sent:                   minute.Sent,
+	})
+	if err == nil {
+		err = app.store.PruneMetricSamplesOf(minute.ConnectionID, minute.At-metricsKeptFor.Milliseconds())
+	}
+	if err != nil {
+		log.Printf("metrics: %v", err)
+	}
+}
+
+func (app *App) MetricsHistory(connectionID string, minutes int) ([]metrics.Point, error) {
+	minutes = max(1, min(minutes, historyLongest))
+	since := time.Now().Add(-time.Duration(minutes) * time.Minute).UnixMilli()
+	samples, err := app.store.MetricSamples(connectionID, since)
+	if err != nil {
+		return nil, err
+	}
+	points := make([]metrics.Point, len(samples))
+	for index, sample := range samples {
+		points[index] = metrics.Point{
+			At:       sample.At,
+			CPU:      sample.CPU,
+			Memory:   sample.Memory,
+			DiskRoot: sample.DiskRoot,
+			Received: sample.Received,
+			Sent:     sample.Sent,
+		}
+	}
+	return points, nil
+}
+
+func (app *App) DiskForecast(connectionID string) (*metrics.Forecast, error) {
+	samples, err := app.store.MetricSamples(connectionID, time.Now().Add(-forecastLooksBackOn).UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	usage := make([]metrics.DiskUsage, 0, len(samples))
+	for _, sample := range samples {
+		if sample.DiskRootUsedBytes+sample.DiskRootAvailableBytes == 0 {
+			continue
+		}
+		usage = append(usage, metrics.DiskUsage{
+			At:             sample.At,
+			UsedBytes:      uint64(sample.DiskRootUsedBytes),
+			AvailableBytes: uint64(sample.DiskRootAvailableBytes),
+		})
+	}
+	forecast, found := metrics.ForecastFull(usage)
+	if !found {
+		return nil, nil
+	}
+	return &forecast, nil
+}
+
+func (app *App) emitMetrics(update metrics.Update) {
+	runtime.EventsEmit(app.appContext, "metrics:"+update.ConnectionID, update)
+}
+
+func (app *App) ProbeOf(connectionID string) *probe.Report {
+	report, found := app.probes.Report(connectionID)
+	if !found {
+		return nil
+	}
+	return &report
+}
+
+func (app *App) emitProbe(report probe.Report) {
+	runtime.EventsEmit(app.appContext, "probe:"+report.ConnectionID, report)
+}
+
+func (app *App) TopProcesses(connectionID string) ([]metrics.Process, error) {
+	runner, err := app.sessions.RunnerFor(connectionID)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(app.appContext, 5*time.Second)
+	defer cancel()
+	stdout, _, err := runner.Run(ctx, metrics.ProcessesCommand, nil)
+	if err != nil {
+		return nil, err
+	}
+	return metrics.ParseProcesses(stdout), nil
+}
+
+func (app *App) ListLogSources(connectionID string) ([]store.LogSource, error) {
+	return app.store.ListLogSources(connectionID)
+}
+
+func (app *App) CreateLogSource(connectionID string, input store.LogSourceInput) (store.LogSource, error) {
+	return app.store.CreateLogSource(connectionID, input)
+}
+
+func (app *App) UpdateLogSource(id string, input store.LogSourceInput) (store.LogSource, error) {
+	updated, err := app.store.UpdateLogSource(id, input)
+	if err != nil {
+		return store.LogSource{}, err
+	}
+	followed, found := app.logs.SourceOf(updated.ConnectionID)
+	sameCommand := followed.Kind == updated.Kind && followed.Target == updated.Target && followed.UseSudo == updated.UseSudo
+	if found && followed.ID == id && !sameCommand {
+		app.logs.Follow(updated.ConnectionID, updated)
+	}
+	return updated, nil
+}
+
+func (app *App) DeleteLogSource(id string) error {
+	source, err := app.store.GetLogSource(id)
+	if err != nil {
+		return err
+	}
+	if err := app.store.DeleteLogSource(id); err != nil {
+		return err
+	}
+	if followed, found := app.logs.SourceOf(source.ConnectionID); found && followed.ID == id {
+		app.logs.Stop(source.ConnectionID)
+	}
+	return nil
+}
+
+func (app *App) LogSourceCommand(input store.LogSourceInput) (string, error) {
+	normalized, err := input.Normalized()
+	if err != nil {
+		return "", err
+	}
+	return logs.Shown(store.LogSource{Kind: normalized.Kind, Target: normalized.Target, UseSudo: normalized.UseSudo}, true)
+}
+
+func (app *App) PreviewLogSource(connectionID string, input store.LogSourceInput) logs.Preview {
+	return logs.PreviewInput(app.appContext, app.sessions.RunnerFor, connectionID, input)
+}
+
+func (app *App) FollowLogSource(connectionID string, sourceID string) (logs.Update, error) {
+	source, err := app.store.GetLogSource(sourceID)
+	if err != nil {
+		return logs.Update{}, err
+	}
+	if source.ConnectionID != connectionID {
+		return logs.Update{}, fmt.Errorf("log source %s belongs to another connection", sourceID)
+	}
+	app.logs.Follow(connectionID, source)
+	snapshot, _ := app.logs.Snapshot(connectionID)
+	return snapshot, nil
+}
+
+func (app *App) LogsOf(connectionID string) *logs.Update {
+	snapshot, found := app.logs.Snapshot(connectionID)
+	if !found {
+		return nil
+	}
+	return &snapshot
+}
+
+func (app *App) StopLogs(connectionID string) {
+	app.logs.Stop(connectionID)
+}
+
+func (app *App) ClearLogs(connectionID string) {
+	app.logs.Clear(connectionID)
+}
+
+func (app *App) emitLogs(update logs.Update) {
+	runtime.EventsEmit(app.appContext, "logs:"+update.ConnectionID, update)
+}
+
+func (app *App) WatchDocker(connectionID string) {
+	app.docker.Watch(connectionID)
+}
+
+func (app *App) UnwatchDocker(connectionID string) {
+	app.docker.Unwatch(connectionID)
+}
+
+func (app *App) DockerOf(connectionID string) *docker.Snapshot {
+	snapshot, found := app.docker.Latest(connectionID)
+	if !found {
+		return nil
+	}
+	return &snapshot
+}
+
+type ContainerView struct {
+	Details docker.Details `json:"details"`
+	Lines   []logs.Line    `json:"lines"`
+}
+
+func (app *App) ContainerDetails(connectionID string, name string) (ContainerView, error) {
+	details, err := app.docker.Details(app.appContext, connectionID, name)
+	if err != nil {
+		return ContainerView{}, err
+	}
+	lines := make([]logs.Line, 0, len(details.Logs))
+	for _, raw := range details.Logs {
+		lines = append(lines, logs.Classify(raw))
+	}
+	details.Logs = nil
+	return ContainerView{Details: details, Lines: lines}, nil
+}
+
+func (app *App) ContainerAction(connectionID string, name string, action string) error {
+	if err := app.requireUnlocked(); err != nil {
+		return err
+	}
+	return app.docker.Act(app.appContext, connectionID, docker.Action(action), name)
+}
+
+func (app *App) emitDocker(update docker.Update) {
+	runtime.EventsEmit(app.appContext, "docker:"+update.ConnectionID, update)
 }

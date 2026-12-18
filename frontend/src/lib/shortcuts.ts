@@ -26,20 +26,24 @@ const letters = {
     sidebar: 'b',
     copy: 'c',
     paste: 'v',
+    lock: 'l',
 } as const
 
 export type Shortcut = keyof typeof letters
+
+const withShiftOnMac: ReadonlySet<Shortcut> = new Set<Shortcut>(['lock'])
 
 /** Whether this key press is the shortcut, on this system. */
 export function isShortcut(event: KeyboardEvent, shortcut: Shortcut): boolean {
     // With Shift held, event.key is the capital letter.
     if (event.key.toLowerCase() !== letters[shortcut]) return false
-    if (isMac) return event.metaKey
+    if (isMac) return event.metaKey && (!withShiftOnMac.has(shortcut) || event.shiftKey)
     return event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey
 }
 
 /** The shortcut as a person reads it: ⌘F on a Mac, Ctrl+Shift+F elsewhere. */
 export function label(shortcut: Shortcut): string {
     const letter = letters[shortcut].toUpperCase()
-    return isMac ? `⌘${letter}` : `Ctrl+Shift+${letter}`
+    if (isMac) return withShiftOnMac.has(shortcut) ? `⌘⇧${letter}` : `⌘${letter}`
+    return `Ctrl+Shift+${letter}`
 }

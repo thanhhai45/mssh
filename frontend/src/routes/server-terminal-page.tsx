@@ -1,9 +1,16 @@
-import {useEffect, useState} from 'react'
-import {useParams} from '@tanstack/react-router'
+import {useEffect, useState, type CSSProperties} from 'react'
+import {useNavigate, useParams, useSearch} from '@tanstack/react-router'
 import {Eraser, FolderOpen, Plug, PlugZap, Plus, Search, X} from 'lucide-react'
 
+import {DockerTab} from '@/components/docker/docker-tab'
 import {FilesDrawer} from '@/components/files-drawer'
+import {LogsTab, type FollowRequest} from '@/components/logs/logs-tab'
 import {HostKeyDialog} from '@/components/host-key-dialog'
+import {MachineHeader} from '@/components/machine/machine-header'
+import {MetricsBar} from '@/components/machine/metrics-bar'
+import {ServerTab} from '@/components/machine/server-tab'
+import {SubNav} from '@/components/machine/sub-nav'
+import {TabPlaceholder} from '@/components/machine/tab-placeholder'
 import {PasswordDialog} from '@/components/password-dialog'
 import {TerminalFindBar} from '@/components/terminal-find-bar'
 import {XtermView} from '@/components/xterm-view'
@@ -11,19 +18,20 @@ import {Badge} from '@/components/ui/badge'
 import {Button} from '@/components/ui/button'
 import {
     api,
-    describeConnection,
     errorMessage,
     hostKeyQuestionOf,
-    kindMeta,
     needsPassword,
     sessionDotClass,
     type HostKeyPrompt,
-    type SessionState,
 } from '@/lib/api'
-import {accentTextClass} from '@/lib/colors'
-import {KindIcon} from '@/components/kind-icon'
+import type {TabId} from '@/lib/ids'
+import {accentValue} from '@/lib/colors'
+import {useDocker} from '@/lib/docker-store'
+import {useLogs} from '@/lib/logs-store'
+import {useMetrics} from '@/lib/metrics-store'
 import {useSessionStatus} from '@/lib/session-status-store'
 import {isShortcut, label} from '@/lib/shortcuts'
+import {sessionNotice} from '@/lib/session-notice'
 import {useTabs} from '@/lib/tabs-store'
 import {useTransfers} from '@/lib/transfers-store'
 import {
@@ -37,18 +45,13 @@ import {
 import {cn} from '@/lib/utils'
 import {useWorkspaces} from '@/lib/workspaces-store'
 
-const STATE_LABEL: Record<SessionState, string> = {
-    connecting: 'Connecting…',
-    connected: 'Connected',
-    disconnected: 'Disconnected',
-    error: 'Error',
-}
-
 export function ServerTerminalPage() {
     const {workspaceId, serverId} = useParams({strict: false})
+    const {tab = 'terminal'} = useSearch({strict: false})
     const {workspaces, connections, loading} = useWorkspaces()
     const {stateOf, statuses} = useSessionStatus()
-    const {tabsFor, activeTabOf, focusTab, openTab, closeTab, setSession} = useTabs()
+    const {tabsFor, activeTabOf, focusTab, openTab, ensureTab, clearStartInput, closeTab, setSession} = useTabs()
+    const navigate = useNavigate()
     const {transfersOf} = useTransfers()
 
     const [busy, setBusy] = useState(false)
@@ -59,6 +62,7 @@ export function ServerTerminalPage() {
     const [askingPassword, setAskingPassword] = useState(false)
     const [finding, setFinding] = useState(false)
     const [browsing, setBrowsing] = useState(false)
+    const [followRequest, setFollowRequest] = useState<FollowRequest | null>(null)
     /** A server seen for the first time, waiting for the user to trust it. */
     const [hostKey, setHostKey] = useState<{
         token: string
@@ -83,15 +87,20 @@ export function ServerTerminalPage() {
     const state = activeTab?.sessionId ? stateOf(activeTab.sessionId) : undefined
     const isConnected = state === 'connected'
     const isConnecting = state === 'connecting'
+    const machineConnected = tabs.some((terminalTab) => terminalTab.sessionId && stateOf(terminalTab.sessionId) === 'connected')
+    const machineSessionId = tabs.find((terminalTab) => terminalTab.sessionId && stateOf(terminalTab.sessionId) === 'connected')?.sessionId ?? null
 
     // Visiting a machine gives it a terminal, the way it always has. The tab is
     // a side effect of navigating here, which is why it belongs in an effect.
     const connectionId = connection?.id
+    const metrics = useMetrics(connectionId)
+    const logs = useLogs(connectionId)
+    const docker = useDocker(connectionId)
     const tabCount = tabs.length
     useEffect(() => {
         if (!connectionId || tabCount > 0) return
-        openTab(connectionId)
-    }, [connectionId, tabCount, openTab])
+        ensureTab(connectionId)
+    }, [connectionId, tabCount, ensureTab])
 
     // Find, files, new tab and close tab live here, not in the terminal module,
     // because opening a panel or a tab is React's business — a terminal has no
@@ -133,25 +142,35 @@ export function ServerTerminalPage() {
         return () => document.removeEventListener('keydown', handleKeyDown)
     }, [connectionId, tabCount, activeTabId, openTab, closeTab])
 
-    async function connect(password: string) {
-        if (!connection || !activeTab) return
+    const waitingShell = tabs.find((terminalTab) => terminalTab.startInput && terminalTab.sessionId && stateOf(terminalTab.sessionId) === 'connected')
+    const waitingShellTabId = waitingShell?.id
+    const waitingShellSessionId = waitingShell?.sessionId
+    const waitingShellInput = waitingShell?.startInput
+    useEffect(() => {
+        if (!waitingShellTabId || !waitingShellSessionId || !waitingShellInput) return
+        clearStartInput(waitingShellTabId)
+        api.writeToSession(waitingShellSessionId, waitingShellInput + '\r').catch(() => {})
+    }, [waitingShellTabId, waitingShellSessionId, waitingShellInput, clearStartInput])
+
+    async function connect(password: string, targetTabId: TabId | undefined = activeTab?.id) {
+        if (!connection || !targetTabId) return
 
         setBusy(true)
         setLocalError(null)
         try {
             // A fresh attempt gets a fresh screen, but the same terminal: the
             // node stays attached, so there is nothing for React to re-mount.
-            resetTerminal(activeTab.id)
+            resetTerminal(targetTabId)
 
-            const size = terminalSize(activeTab.id)
+            const size = terminalSize(targetTabId)
             const sessionId = await api.connectSession(
                 connection.id, password, size.cols, size.rows)
 
             // Two places have to learn about the new session: React, so the
             // header and the sidebar follow it, and the terminal module, so the
             // output events land in this tab.
-            setSession(activeTab.id, sessionId)
-            attachSession(activeTab.id, sessionId)
+            setSession(targetTabId, sessionId)
+            attachSession(targetTabId, sessionId)
 
             setAskingPassword(false)
             setPasswordHint(undefined)
@@ -197,6 +216,21 @@ export function ServerTerminalPage() {
         await connect(password)
     }
 
+    function openShell(name: string, command: string) {
+        if (!connection) return
+        const tabId = openTab(connection.id, {title: `${name} (shell)`, startInput: command})
+        void navigate({to: '.', search: {tab: 'terminal'}})
+        void connect('', tabId)
+    }
+
+    async function followContainerLogs(name: string) {
+        if (!connection) return
+        const sources = await api.listLogSources(connection.id).catch(() => [])
+        const existing = sources.find((source) => source.kind === 'docker' && source.target === name)
+        setFollowRequest(existing ? {sourceId: existing.id} : {container: name})
+        void navigate({to: '.', search: {tab: 'logs'}})
+    }
+
     async function disconnect() {
         if (!activeTab?.sessionId) return
 
@@ -214,10 +248,10 @@ export function ServerTerminalPage() {
     }
 
     if (loading) {
-        return <p className="text-sm text-muted-foreground">Loading…</p>
+        return <p className="p-4 text-sm text-muted-foreground">Loading…</p>
     }
     if (!workspace || !connection) {
-        return <p className="text-sm text-muted-foreground">Connection not found.</p>
+        return <p className="p-4 text-sm text-muted-foreground">Connection not found.</p>
     }
 
     // One notice, two sources: the connect call and the status event. They used
@@ -226,7 +260,8 @@ export function ServerTerminalPage() {
         activeTab?.sessionId && state === 'error'
             ? statuses[activeTab.sessionId]?.message
             : undefined
-    const notice = localError ?? statusMessage ?? null
+    const rawNotice = localError ?? statusMessage ?? null
+    const notice = rawNotice === null ? null : sessionNotice(rawNotice)
     const showNotice = notice !== null && notice !== dismissed
 
     // Shown on the Files button, so a transfer still going is visible with the
@@ -235,79 +270,38 @@ export function ServerTerminalPage() {
         ? transfersOf(activeTab.sessionId).filter((transfer) => transfer.state === 'running').length
         : 0
 
+    const accent = accentValue(workspace.color)
+    const accentStyle = {'--primary': accent, '--primary-foreground': '#101823', '--ring': accent} as CSSProperties
+
     return (
-        <div className="flex flex-1 flex-col gap-4 duration-300 animate-in fade-in">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                        <span
-                            className={cn(
-                                'size-2 shrink-0 rounded-full transition-colors duration-200',
-                                sessionDotClass(state),
-                            )}
-                        />
-                        <h1 className={cn('truncate text-2xl font-semibold tracking-tight', accentTextClass(workspace.color))}>
-                            {connection.name}
-                        </h1>
-                        <Badge variant="secondary" className="shrink-0 gap-1">
-                            <KindIcon kind={connection.kind} className="size-3"/>
-                            {kindMeta(connection.kind).label}
-                        </Badge>
-                    </div>
-                    <p className="truncate text-sm text-muted-foreground">
-                        {describeConnection(connection)}
-                        {state ? ` · ${STATE_LABEL[state]}` : ''}
-                    </p>
-                </div>
-                {/* One child, not three: the parent uses justify-between, which
-                    spaces its direct children apart. */}
-                <div className="flex items-center gap-2">
-                    <Button
-                        variant="ghost"
-                        onClick={() => setBrowsing(true)}
-                        title={`Files (${label('files')})`}
-                    >
-                        <FolderOpen/>
-                        Files
-                        {running > 0 && (
-                            <Badge variant="secondary" className="h-4 min-w-4 px-1 tabular-nums">{running}</Badge>
-                        )}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto duration-300 animate-in fade-in" style={accentStyle}>
+            <MachineHeader
+                connection={connection}
+                state={state}
+                actions={isConnected ? (
+                    <Button size="sm" variant="outline" onClick={disconnect} disabled={busy}>
+                        <PlugZap/>
+                        {busy ? 'Disconnecting…' : 'Disconnect'}
                     </Button>
-                    <Button
-                        variant="ghost"
-                        onClick={() => setFinding(true)}
-                        title={`Find in terminal (${label('find')})`}
-                    >
-                        <Search/>
-                        Find
+                ) : (
+                    <Button size="sm" onClick={() => connect('')} disabled={busy || isConnecting}>
+                        <Plug/>
+                        {busy || isConnecting ? 'Connecting…' : 'Connect'}
                     </Button>
-                    <Button
-                        variant="ghost"
-                        onClick={() => activeTab && clearTerminal(activeTab.id)}
-                        title={`Clear the terminal (${label('clear')})`}
-                    >
-                        <Eraser/>
-                        Clear
-                    </Button>
-                    {isConnected ? (
-                        <Button variant="outline" onClick={disconnect} disabled={busy}>
-                            <PlugZap/>
-                            {busy ? 'Disconnecting…' : 'Disconnect'}
-                        </Button>
-                    ) : (
-                        <Button onClick={() => connect('')} disabled={busy || isConnecting}>
-                            <Plug/>
-                            {busy || isConnecting ? 'Connecting…' : 'Connect'}
-                        </Button>
-                    )}
-                </div>
-            </div>
+                )}
+            >
+                <SubNav
+                    current={tab}
+                    badges={{
+                        logs: {count: logs.unseenErrors, tone: 'bad'},
+                        docker: {count: docker.troubled, tone: 'warn', title: dockerBadgeTitle(docker.troubled, docker.checkedAt)},
+                    }}
+                />
+            </MachineHeader>
 
             {showNotice && (
-                <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-                    {/* pre-wrap because explainHandshakeFailure answers in
-                        paragraphs, and without it they run into one block. */}
-                    <p className="min-w-0 flex-1 whitespace-pre-wrap">{notice}</p>
+                <div className="mx-4 mt-4 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+                    <p className="min-w-0 flex-1">{notice}</p>
                     <button
                         type="button"
                         onClick={() => {
@@ -322,72 +316,123 @@ export function ServerTerminalPage() {
                 </div>
             )}
 
-            {finding && activeTab && (
-                <TerminalFindBar
-                    tabId={activeTab.id}
-                    onClose={() => {
-                        setFinding(false)
-                        // Without this the keyboard is left on an input that no
-                        // longer exists, and typing goes nowhere.
-                        focusTerminal(activeTab.id)
-                    }}
+            {tab === 'terminal' ? (
+                <div className="flex min-h-0 flex-1 flex-col">
+                    <div className="flex shrink-0 items-center gap-1 border-b px-4 py-1">
+                        <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+                            {tabs.map((terminalTab, index) => {
+                                const tabState = terminalTab.sessionId ? stateOf(terminalTab.sessionId) : undefined
+                                return (
+                                    <button
+                                        key={terminalTab.id}
+                                        type="button"
+                                        onClick={() => focusTab(connection.id, terminalTab.id)}
+                                        className={cn(
+                                            'group flex h-8 shrink-0 items-center gap-2 rounded-md px-2.5 text-sm',
+                                            terminalTab.id === activeTab?.id
+                                                ? 'bg-secondary text-secondary-foreground'
+                                                : 'text-muted-foreground hover:text-foreground',
+                                        )}
+                                    >
+                                        <span className={cn('size-1.5 rounded-full', sessionDotClass(tabState))}/>
+                                        <span>{terminalTab.title ?? `Terminal ${index + 1}`}</span>
+                                        {/* The last tab has no close button: closing it would
+                                            only make the effect above open an empty one
+                                            straight back. A span, not a button — a button
+                                            inside a button is invalid HTML. */}
+                                        {tabs.length > 1 && (
+                                            <span
+                                                role="button"
+                                                tabIndex={-1}
+                                                onClick={(event) => {
+                                                    event.stopPropagation()
+                                                    closeTab(terminalTab.id)
+                                                }}
+                                                className="rounded p-0.5 opacity-0 hover:bg-background group-hover:opacity-100"
+                                            >
+                                                <X className="size-3"/>
+                                            </span>
+                                        )}
+                                    </button>
+                                )
+                            })}
+                            <button
+                                type="button"
+                                onClick={() => openTab(connection.id)}
+                                className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                                title={`New terminal (${label('newTab')})`}
+                            >
+                                <Plus className="size-4"/>
+                            </button>
+                        </div>
+
+                        <div className="ml-auto flex shrink-0 items-center gap-0.5">
+                            <Button size="sm" variant="ghost" onClick={() => setFinding(true)} title={`Find in terminal (${label('find')})`}>
+                                <Search/>
+                                Find
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => activeTab && clearTerminal(activeTab.id)} title={`Clear the terminal (${label('clear')})`}>
+                                <Eraser/>
+                                Clear
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => setBrowsing(true)} title={`Files (${label('files')})`}>
+                                <FolderOpen/>
+                                Files
+                                {running > 0 && (
+                                    <Badge variant="secondary" className="h-5 min-w-5 px-1 tabular-nums">{running}</Badge>
+                                )}
+                            </Button>
+                        </div>
+                    </div>
+
+                    {finding && activeTab && (
+                        <TerminalFindBar
+                            tabId={activeTab.id}
+                            onClose={() => {
+                                setFinding(false)
+                                // Without this the keyboard is left on an input that no
+                                // longer exists, and typing goes nowhere.
+                                focusTerminal(activeTab.id)
+                            }}
+                        />
+                    )}
+
+                    <div className="m-4 min-h-40 flex-1 overflow-hidden rounded-lg border bg-[var(--terminal-background)] p-3">
+                        {/* Only the active tab is mounted. Switching detaches one
+                            terminal and attaches another; both stay alive in the module,
+                            so each tab keeps its own scrollback. */}
+                        {activeTab && <XtermView key={activeTab.id} tabId={activeTab.id}/>}
+                    </div>
+                </div>
+            ) : tab === 'server' ? (
+                <ServerTab connectionId={connection.id} connected={machineConnected} kind={connection.kind} metrics={metrics}/>
+            ) : tab === 'logs' ? (
+                <LogsTab
+                    key={connection.id}
+                    connectionId={connection.id}
+                    connectionName={connection.name}
+                    connected={machineConnected}
+                    sessionId={machineSessionId}
+                    kind={connection.kind}
+                    logs={logs}
+                    followRequest={followRequest}
+                    onFollowHandled={() => setFollowRequest(null)}
                 />
+            ) : tab === 'docker' ? (
+                <DockerTab
+                    key={connection.id}
+                    connectionId={connection.id}
+                    connected={machineConnected}
+                    kind={connection.kind}
+                    docker={docker}
+                    onOpenShell={openShell}
+                    onFollowLogs={(name) => void followContainerLogs(name)}
+                />
+            ) : (
+                <TabPlaceholder tab={tab}/>
             )}
 
-            <div className="flex items-center gap-1 overflow-x-auto border-b pb-1">
-                {tabs.map((tab, index) => {
-                    const tabState = tab.sessionId ? stateOf(tab.sessionId) : undefined
-                    return (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => focusTab(connection.id, tab.id)}
-                            className={cn(
-                                'group flex shrink-0 items-center gap-2 rounded-t-md px-3 py-1.5 text-sm',
-                                tab.id === activeTab?.id
-                                    ? 'bg-accent text-accent-foreground'
-                                    : 'text-muted-foreground hover:bg-accent/50',
-                            )}
-                        >
-                            <span className={cn('size-1.5 rounded-full', sessionDotClass(tabState))}/>
-                            <span>Terminal {index + 1}</span>
-                            {/* The last tab has no close button: closing it would
-                                only make the effect above open an empty one
-                                straight back. A span, not a button — a button
-                                inside a button is invalid HTML. */}
-                            {tabs.length > 1 && (
-                                <span
-                                    role="button"
-                                    tabIndex={-1}
-                                    onClick={(event) => {
-                                        event.stopPropagation()
-                                        closeTab(tab.id)
-                                    }}
-                                    className="rounded p-0.5 opacity-0 hover:bg-background group-hover:opacity-100"
-                                >
-                                    <X className="size-3"/>
-                                </span>
-                            )}
-                        </button>
-                    )
-                })}
-
-                <button
-                    type="button"
-                    onClick={() => openTab(connection.id)}
-                    className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent"
-                    title={`New terminal (${label('newTab')})`}
-                >
-                    <Plus className="size-4"/>
-                </button>
-            </div>
-
-            <div className="h-[75vh] min-h-[360px] overflow-hidden rounded-lg border bg-[var(--terminal-background)] p-3">
-                {/* Only the active tab is mounted. Switching detaches one
-                    terminal and attaches another; both stay alive in the module,
-                    so each tab keeps its own scrollback. */}
-                {activeTab && <XtermView key={activeTab.id} tabId={activeTab.id}/>}
-            </div>
+            <MetricsBar metrics={metrics} connected={machineConnected} kind={connection.kind}/>
 
             <FilesDrawer
                 open={browsing}
@@ -424,4 +469,11 @@ export function ServerTerminalPage() {
             )}
         </div>
     )
+}
+
+function dockerBadgeTitle(count: number, checkedAt: number): string {
+    const what = `${count} ${count === 1 ? 'container needs' : 'containers need'} a look`
+    if (!checkedAt) return what
+    const time = new Date(checkedAt).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})
+    return `${what}, as of ${time}`
 }

@@ -1,0 +1,13 @@
+I, [2026-11-29T13:32:03.106737 #1]  INFO -- : [3f1c9a2e-7b44-4d1e-9a51-0c2d6e8f1b37] Started GET "/orders/42" for 203.0.113.7 at 2026-11-29 13:40:02 +0000
+I, [2026-11-29T13:32:03.106780 #1]  INFO -- : [3f1c9a2e-7b44-4d1e-9a51-0c2d6e8f1b37] Processing by OrdersController#show as HTML
+I, [2026-11-29T13:32:03.106784 #1]  INFO -- : [3f1c9a2e-7b44-4d1e-9a51-0c2d6e8f1b37]   Parameters: {"id"=>"42"}
+I, [2026-11-29T13:32:03.106787 #1]  INFO -- : [3f1c9a2e-7b44-4d1e-9a51-0c2d6e8f1b37] Completed 200 OK in 18ms (Views: 9.1ms | ActiveRecord: 4.2ms | Allocations: 6012)
+I, [2026-11-29T13:32:03.106793 #1]  INFO -- : [3f1c9a2e-7b44-4d1e-9a51-0c2d6e8f1b37] Started POST "/orders" for 203.0.113.7 at 2026-11-29 13:40:05 +0000
+I, [2026-11-29T13:32:03.106795 #1]  INFO -- : [3f1c9a2e-7b44-4d1e-9a51-0c2d6e8f1b37] Completed 422 Unprocessable Content in 7ms (ActiveRecord: 1.0ms | Allocations: 2104)
+W, [2026-11-29T13:32:03.106798 #1]  WARN -- : [3f1c9a2e-7b44-4d1e-9a51-0c2d6e8f1b37] Rack::Attack throttled 203.0.113.7
+I, [2026-11-29T13:32:03.106800 #1]  INFO -- : [3f1c9a2e-7b44-4d1e-9a51-0c2d6e8f1b37] Started GET "/reports" for 203.0.113.7 at 2026-11-29 13:40:09 +0000
+I, [2026-11-29T13:32:03.106803 #1]  INFO -- : [3f1c9a2e-7b44-4d1e-9a51-0c2d6e8f1b37] Completed 500 Internal Server Error in 31ms (ActiveRecord: 12.4ms | Allocations: 9120)
+E, [2026-11-29T13:32:03.106805 #1] ERROR -- : [3f1c9a2e-7b44-4d1e-9a51-0c2d6e8f1b37]   
+ActiveRecord::StatementInvalid (PG::UndefinedTable: ERROR:  relation "reports" does not exist)
+F, [2026-11-29T13:32:03.106816 #1] FATAL -- : [3f1c9a2e-7b44-4d1e-9a51-0c2d6e8f1b37] Redis::CannotConnectError (Error connecting to Redis on 127.0.0.1:6379 (Errno::ECONNREFUSED))
+D, [2026-11-29T13:32:03.106819 #1] DEBUG -- : [3f1c9a2e-7b44-4d1e-9a51-0c2d6e8f1b37]   Order Load (0.4ms)  SELECT "orders".* FROM "orders" WHERE "orders"."id" = $1 LIMIT $2
