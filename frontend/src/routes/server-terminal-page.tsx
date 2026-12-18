@@ -49,7 +49,7 @@ export function ServerTerminalPage() {
     const {tab = 'terminal'} = useSearch({strict: false})
     const {workspaces, connections, loading} = useWorkspaces()
     const {stateOf, statuses} = useSessionStatus()
-    const {tabsFor, activeTabOf, focusTab, openTab, clearStartInput, closeTab, setSession} = useTabs()
+    const {tabsFor, activeTabOf, focusTab, openTab, ensureTab, clearStartInput, closeTab, setSession} = useTabs()
     const navigate = useNavigate()
     const {transfersOf} = useTransfers()
 
@@ -98,8 +98,8 @@ export function ServerTerminalPage() {
     const tabCount = tabs.length
     useEffect(() => {
         if (!connectionId || tabCount > 0) return
-        openTab(connectionId)
-    }, [connectionId, tabCount, openTab])
+        ensureTab(connectionId)
+    }, [connectionId, tabCount, ensureTab])
 
     // Find, files, new tab and close tab live here, not in the terminal module,
     // because opening a panel or a tab is React's business — a terminal has no
