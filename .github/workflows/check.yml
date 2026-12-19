@@ -241,11 +241,14 @@ jobs:
         run: |
           chmod +x ./mssh-*.AppImage
           xvfb-run -a ./mssh-*.AppImage > mssh.log 2>&1 &
-          sleep 20
+          sleep 8
+          kill -USR1 "$(pgrep -x mssh)"
+          sleep 12
           ps -eo args | grep -E 'mssh|WebKit' | grep -v grep || true
           cat mssh.log
           pgrep -x mssh > /dev/null
           pgrep -f WebKitWebProcess > /dev/null
+          ! grep -q 'Overriding existing handler' mssh.log
   
   windows-build:
     # The Windows installer, built and the used: installed sliently, the way

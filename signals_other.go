@@ -2,4 +2,4 @@
 
 package main
 
-func fixSignalHandlers() {}
+func moveJavaScriptCoreSignal() {}

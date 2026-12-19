@@ -4,24 +4,30 @@ package main
 
 /*
 #include <signal.h>
-#include <stddef.h>
 
-static void addOnStack(int sig) {
-	struct sigaction action;
-	if (sigaction(sig, NULL, &action) != 0) return;
-	if (action.sa_handler == SIG_DFL || action.sa_handler == SIG_IGN) return;
-	if (action.sa_flags & SA_ONSTACK) return;
-	action.sa_flags |= SA_ONSTACK;
-	sigaction(sig, &action, NULL);
+static int javaScriptCoreSignal(void) {
+	return SIGRTMAX - 3;
 }
 
-static void fixSignalHandlers(void) {
-	int signals[] = {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT, SIGPIPE, SIGCHLD, SIGUSR1, SIGUSR2, SIGXCPU, SIGXFSZ};
-	for (unsigned i = 0; i < sizeof(signals) / sizeof(signals[0]); i++) addOnStack(signals[i]);
+static void restoreDefault(int sig) {
+	struct sigaction action = {0};
+	action.sa_handler = SIG_DFL;
+	sigemptyset(&action.sa_mask);
+	sigaction(sig, &action, NULL);
 }
 */
 import "C"
 
-func fixSignalHandlers() {
-	C.fixSignalHandlers()
+import (
+	"os"
+	"strconv"
+)
+
+func moveJavaScriptCoreSignal() {
+	if os.Getenv("JSC_SIGNAL_FOR_GC") != "" {
+		return
+	}
+	sig := C.javaScriptCoreSignal()
+	C.restoreDefault(sig)
+	os.Setenv("JSC_SIGNAL_FOR_GC", strconv.Itoa(int(sig)))
 }
