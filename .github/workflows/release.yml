@@ -76,7 +76,6 @@ jobs:
             build/bin/*.dmg
 
   linux:
-    if: false
     needs: version
     # 22.04 for its older glibc: what is built here runs on 22.04 and later.
     strategy:
@@ -135,7 +134,6 @@ jobs:
             build/bin/*.AppImage
   
   windows:
-    if: false
     needs: version
     runs-on: windows-latest
     steps:
@@ -183,8 +181,9 @@ jobs:
 
   publish:
     # One job makes the release, once every build has succeeded. Two jobs
-    # uploading at the same moment can each create a release of their own.
-    needs: [macos]
+    # uploading at the same moment can each create a release of their own, and
+    # a failed Linux build must not leave a release with only the Mac files.
+    needs: [macos, linux, windows]
     runs-on: ubuntu-latest
     permissions:
       # Creating the release and attaching the files.
