@@ -24,7 +24,7 @@ import {
     type DockerStats,
 } from '@/lib/api'
 import {formatBytes} from '@/lib/bytes'
-import {containerDotClass, shellCommand} from '@/lib/docker-store'
+import {containerDotClass, isActive, shellCommand} from '@/lib/docker-store'
 import {relativeTime} from '@/lib/relative-time'
 import {cn} from '@/lib/utils'
 
@@ -35,8 +35,6 @@ const ACTING_LABEL: Record<DockerAction, string> = {
     stop: 'Stopping…',
     restart: 'Restarting…',
 }
-
-const ACTIVE_STATES = new Set(['running', 'restarting', 'paused'])
 
 function when(unixSeconds: number): string {
     if (!unixSeconds) return DASH
@@ -59,7 +57,7 @@ function Fact({label, children}: {label: string; children: ReactNode}) {
     )
 }
 
-function Trend({label, value, values}: {label: string; value: string; values: number[]}) {
+function Trend({label, value, values, active}: {label: string; value: string; values: number[]; active: boolean}) {
     return (
         <div className="grid gap-1 rounded-lg border p-2">
             <div className="flex items-baseline justify-between gap-2 text-sm">
@@ -67,9 +65,9 @@ function Trend({label, value, values}: {label: string; value: string; values: nu
                 <span className="font-mono tabular-nums">{value}</span>
             </div>
             {values.length < 2 ? (
-                <p className="h-8 text-sm text-muted-foreground">Collecting…</p>
+                <p className="h-8 text-sm text-muted-foreground">{active ? 'Collecting…' : 'Not running'}</p>
             ) : (
-                <Sparkline values={values} width={150} height={32} className="text-primary"/>
+                <Sparkline values={values} width={150} height={32} stretch className="text-primary"/>
             )}
         </div>
     )
@@ -151,12 +149,12 @@ export function ContainerPanel({connectionId, container, stats, history, onClose
     const loading = loaded?.key !== key
     const view = loaded?.view ?? null
     const details = view?.details ?? null
-    const active = ACTIVE_STATES.has(container.state)
+    const active = isActive(container)
     const shell = shellCommand(name)
     const canShell = container.state === 'running' && shell !== null
 
     return (
-        <aside className="flex w-96 shrink-0 flex-col overflow-y-auto border-l" aria-label={`Container ${name}`}>
+        <aside className="flex min-w-0 flex-1 flex-col overflow-y-auto border-l" aria-label={`Container ${name}`}>
             <header className="flex items-start gap-2 border-b px-3 py-2">
                 <div className="min-w-0 flex-1">
                     <p className="truncate font-medium" title={name}>{name}</p>
@@ -213,11 +211,13 @@ export function ContainerPanel({connectionId, container, stats, history, onClose
                     label="CPU"
                     value={stats ? `${stats.cpuPercent.toFixed(1)}%` : DASH}
                     values={history.map((point) => point.cpuPercent)}
+                    active={active}
                 />
                 <Trend
                     label="Memory"
                     value={stats ? formatBytes(stats.memoryBytes) : DASH}
                     values={history.map((point) => point.memoryBytes)}
+                    active={active}
                 />
             </div>
             <p className="px-3 pt-1 text-sm text-muted-foreground">Last 5 minutes, while this tab is open.</p>
@@ -274,7 +274,7 @@ export function ContainerPanel({connectionId, container, stats, history, onClose
                             <RefreshCw className={cn(loading && 'animate-spin')}/>
                         </Button>
                     </div>
-                    <div className="mx-3 mb-3 rounded-lg border bg-[var(--terminal-background)] py-2">
+                    <div className="mx-3 mb-3 rounded-lg border terminal-surface py-2">
                         {view && view.lines.length > 0 ? (
                             view.lines.map((line, index) => <LogRow key={index} line={line} highlight wrap/>)
                         ) : (

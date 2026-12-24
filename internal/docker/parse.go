@@ -71,6 +71,14 @@ func (unavailable *Unavailable) Error() string {
 	return unavailable.Reason
 }
 
+func (container Container) Active() bool {
+	switch container.State {
+	case "running", "restarting", "paused":
+		return true
+	}
+	return false
+}
+
 func (container Container) Troubled() bool {
 	switch {
 	case container.State == "restarting":

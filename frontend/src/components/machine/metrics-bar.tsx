@@ -68,7 +68,7 @@ export function MetricsBar({metrics, connected, kind}: {
 
     return (
         <div className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-[22px] gap-y-2 border-t bg-surface-sunken px-4 py-1.5">
-            <div className={cn('contents', metrics.state === 'stale' && '[&>*]:opacity-60')}>
+            <div className={cn('contents', metrics.state === 'stale' && '[&>*]:opacity-80')}>
                 <Cell label={sample ? `CPU · ${sample.cores} vCPU` : 'CPU'} value={cpu != null ? `${Math.round(cpu)}%` : DASH}>
                     {recent.length > 1 && <Sparkline values={recent.map((point) => point.cpu)} className="text-primary"/>}
                 </Cell>

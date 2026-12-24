@@ -50,7 +50,7 @@ export function ServerTerminalPage() {
     const {tab = 'terminal'} = useSearch({strict: false})
     const {workspaces, connections, loading} = useWorkspaces()
     const {stateOf, statuses} = useSessionStatus()
-    const {tabsFor, activeTabOf, focusTab, openTab, ensureTab, clearStartInput, closeTab, setSession} = useTabs()
+    const {tabsFor, activeTabOf, focusTab, openTab, ensureTab, clearStartInput, closeTab, isTabClosed, setConnecting, setSession} = useTabs()
     const navigate = useNavigate()
     const {transfersOf} = useTransfers()
 
@@ -86,7 +86,7 @@ export function ServerTerminalPage() {
     // state any more; a tab does.
     const state = activeTab?.sessionId ? stateOf(activeTab.sessionId) : undefined
     const isConnected = state === 'connected'
-    const isConnecting = state === 'connecting'
+    const isConnecting = state === 'connecting' || activeTab?.connecting === true
     const machineConnected = tabs.some((terminalTab) => terminalTab.sessionId && stateOf(terminalTab.sessionId) === 'connected')
     const machineSessionId = tabs.find((terminalTab) => terminalTab.sessionId && stateOf(terminalTab.sessionId) === 'connected')?.sessionId ?? null
 
@@ -156,7 +156,9 @@ export function ServerTerminalPage() {
         if (!connection || !targetTabId) return
 
         setBusy(true)
+        setConnecting(targetTabId, true)
         setLocalError(null)
+        setDismissed(null)
         try {
             // A fresh attempt gets a fresh screen, but the same terminal: the
             // node stays attached, so there is nothing for React to re-mount.
@@ -165,6 +167,11 @@ export function ServerTerminalPage() {
             const size = terminalSize(targetTabId)
             const sessionId = await api.connectSession(
                 connection.id, password, size.cols, size.rows)
+
+            if (isTabClosed(targetTabId)) {
+                await api.disconnectSession(sessionId).catch(() => {})
+                return
+            }
 
             // Two places have to learn about the new session: React, so the
             // header and the sidebar follow it, and the terminal module, so the
@@ -175,6 +182,7 @@ export function ServerTerminalPage() {
             setAskingPassword(false)
             setPasswordHint(undefined)
         } catch (err) {
+            if (isTabClosed(targetTabId)) return
             const question = hostKeyQuestionOf(err)
             if (question) {
                 // Not a failure either: a server this machine has never seen.
@@ -202,6 +210,7 @@ export function ServerTerminalPage() {
             setLocalError(errorMessage(err))
         } finally {
             setBusy(false)
+            setConnecting(targetTabId, false)
         }
     }
 
@@ -271,7 +280,7 @@ export function ServerTerminalPage() {
         : 0
 
     const accent = accentValue(workspace.color)
-    const accentStyle = {'--primary': accent, '--primary-foreground': '#101823', '--ring': accent} as CSSProperties
+    const accentStyle = {'--primary': accent, '--primary-foreground': '#101823', '--primary-hover-mix': '#FFFFFF', '--ring': accent} as CSSProperties
 
     return (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto duration-300 animate-in fade-in" style={accentStyle}>

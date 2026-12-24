@@ -321,6 +321,12 @@ export const api = {
     App.CreateRemoteFile(sessionId, dir, name),
   deleteRemoteFile: (sessionId: SessionId, remotePath: string): Promise<void> =>
     App.DeleteRemoteFile(sessionId, remotePath),
+  createRemoteDirectory: (sessionId: SessionId, dir: string, name: string): Promise<RemoteEntry> =>
+    App.CreateRemoteDirectory(sessionId, dir, name),
+  deleteRemoteDirectory: (sessionId: SessionId, remotePath: string): Promise<void> =>
+    App.DeleteRemoteDirectory(sessionId, remotePath),
+  renameRemoteEntry: (sessionId: SessionId, remotePath: string, name: string): Promise<RemoteEntry> =>
+    App.RenameRemoteEntry(sessionId, remotePath, name),
 
   metricsOf: (connectionId: string): Promise<MachineMetricsView> =>
     App.MetricsOf(connectionId) as unknown as Promise<MachineMetricsView>,
@@ -421,7 +427,7 @@ export function onLockChanged(handler: (state: LockState) => void): () => void {
 }
 
 export type RemoteFileFailure = {
-  kind: 'permission' | 'exists' | 'directory' | 'notFound' | 'badName' | 'other';
+  kind: 'permission' | 'exists' | 'directory' | 'notEmpty' | 'notFound' | 'badName' | 'other';
   detail: string;
 };
 
@@ -429,6 +435,7 @@ const REMOTE_FILE_FAILURES: [string, RemoteFileFailure['kind']][] = [
   ['permission denied: ', 'permission'],
   ['already exists: ', 'exists'],
   ['is a directory: ', 'directory'],
+  ['not empty: ', 'notEmpty'],
   ['not found: ', 'notFound'],
   ['bad file name: ', 'badName'],
 ];

@@ -146,7 +146,7 @@ function PreviewBox({connected, target, field, loading, preview, highlight}: {
     return (
         <div className="grid gap-2">
             <Label>Preview · last 3 lines</Label>
-            <div className="min-h-[4.75rem] overflow-x-auto rounded-lg border bg-[var(--terminal-background)] py-2" aria-live="polite">
+            <div className="min-h-[4.75rem] overflow-x-auto rounded-lg border terminal-surface py-2" aria-live="polite">
                 {body}
             </div>
         </div>

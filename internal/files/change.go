@@ -14,6 +14,7 @@ var (
 	ErrPermission  = errors.New("permission denied")
 	ErrExists      = errors.New("already exists")
 	ErrIsDirectory = errors.New("is a directory")
+	ErrNotEmpty    = errors.New("not empty")
 	ErrNotFound    = errors.New("not found")
 	ErrBadName     = errors.New("bad file name")
 )
@@ -62,6 +63,93 @@ func DeleteFile(client *sftp.Client, target string) error {
 		return labelled(classify(err), target)
 	}
 	return nil
+}
+
+func CreateDirectory(client *sftp.Client, dir string, name string) (Entry, error) {
+	if err := checkName(name); err != nil {
+		return Entry{}, err
+	}
+	if !path.IsAbs(dir) {
+		return Entry{}, fmt.Errorf("%w: the folder must be an absolute path", ErrBadName)
+	}
+	dir = path.Clean(dir)
+	target := path.Join(dir, name)
+
+	if err := client.Mkdir(target); err != nil {
+		return Entry{}, createFailure(client, dir, target, err)
+	}
+	info, err := client.Lstat(target)
+	if err != nil {
+		return Entry{}, fmt.Errorf("create %s: %w", target, classify(err))
+	}
+	return entryFor(client, dir, info), nil
+}
+
+func DeleteEmptyDirectory(client *sftp.Client, target string) error {
+	if !path.IsAbs(target) {
+		return fmt.Errorf("%w: the path must be absolute", ErrBadName)
+	}
+	target = path.Clean(target)
+
+	info, err := client.Lstat(target)
+	if err != nil {
+		return labelled(classify(err), target)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("delete %s: it is not a folder", target)
+	}
+	if err := client.RemoveDirectory(target); err != nil {
+		if inside, readErr := client.ReadDir(target); readErr == nil && len(inside) > 0 {
+			return fmt.Errorf("%w: %s", ErrNotEmpty, target)
+		}
+		return labelled(classify(err), target)
+	}
+	return nil
+}
+
+func Rename(client *sftp.Client, target string, name string) (Entry, error) {
+	if err := checkName(name); err != nil {
+		return Entry{}, err
+	}
+	if !path.IsAbs(target) || path.Clean(target) == "/" {
+		return Entry{}, fmt.Errorf("%w: the path must be absolute and not /", ErrBadName)
+	}
+	target = path.Clean(target)
+	dir := path.Dir(target)
+	renamed := path.Join(dir, name)
+
+	info, err := client.Lstat(target)
+	if err != nil {
+		return Entry{}, renameFailure(classify(err), target, target)
+	}
+	if renamed == target {
+		return entryFor(client, dir, info), nil
+	}
+	if _, err := client.Lstat(renamed); err == nil {
+		return Entry{}, fmt.Errorf("%w: %s", ErrExists, renamed)
+	}
+	if err := client.Rename(target, renamed); err != nil {
+		if _, statErr := client.Lstat(renamed); statErr == nil {
+			return Entry{}, fmt.Errorf("%w: %s", ErrExists, renamed)
+		}
+		return Entry{}, renameFailure(classify(err), dir, target)
+	}
+
+	info, err = client.Lstat(renamed)
+	if err != nil {
+		return Entry{}, renameFailure(classify(err), dir, renamed)
+	}
+	return entryFor(client, dir, info), nil
+}
+
+func renameFailure(err error, denied string, target string) error {
+	switch {
+	case errors.Is(err, ErrPermission):
+		return fmt.Errorf("%w: %s", ErrPermission, denied)
+	case errors.Is(err, ErrNotFound):
+		return fmt.Errorf("%w: %s", ErrNotFound, target)
+	}
+	return fmt.Errorf("rename %s: %w", target, err)
 }
 
 func checkName(name string) error {

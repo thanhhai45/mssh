@@ -4,10 +4,11 @@ type SparklineProps = {
     values: number[]
     width?: number
     height?: number
+    stretch?: boolean
     className?: string
 }
 
-export function Sparkline({values, width = 72, height = 20, className}: SparklineProps) {
+export function Sparkline({values, width = 72, height = 20, stretch = false, className}: SparklineProps) {
     if (values.length < 2) {
         return <svg width={width} height={height} className={className} aria-hidden/>
     }
@@ -26,8 +27,15 @@ export function Sparkline({values, width = 72, height = 20, className}: Sparklin
         .join(' ')
 
     return (
-        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className={cn('shrink-0', className)} aria-hidden>
-            <path d={path} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round"/>
+        <svg
+            width={stretch ? '100%' : width}
+            height={height}
+            viewBox={`0 0 ${width} ${height}`}
+            preserveAspectRatio={stretch ? 'none' : undefined}
+            className={cn('shrink-0', className)}
+            aria-hidden
+        >
+            <path d={path} fill="none" stroke="currentColor" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round"/>
         </svg>
     )
 }

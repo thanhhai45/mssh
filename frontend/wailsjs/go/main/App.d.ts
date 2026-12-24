@@ -34,6 +34,8 @@ export function CreateConnection(arg1:string,arg2:store.ConnectionInput):Promise
 
 export function CreateLogSource(arg1:string,arg2:store.LogSourceInput):Promise<store.LogSource>;
 
+export function CreateRemoteDirectory(arg1:string,arg2:string,arg3:string):Promise<files.Entry>;
+
 export function CreateRemoteFile(arg1:string,arg2:string,arg3:string):Promise<files.Entry>;
 
 export function CreateWorkspace(arg1:store.WorkspaceInput):Promise<store.Workspace>;
@@ -43,6 +45,8 @@ export function DeleteConnection(arg1:string):Promise<void>;
 export function DeleteConnectionPassword(arg1:string):Promise<void>;
 
 export function DeleteLogSource(arg1:string):Promise<void>;
+
+export function DeleteRemoteDirectory(arg1:string,arg2:string):Promise<void>;
 
 export function DeleteRemoteFile(arg1:string,arg2:string):Promise<void>;
 
@@ -117,6 +121,8 @@ export function PreviewAWSFromShell():Promise<transport.AWSShellPreview>;
 export function PreviewLogSource(arg1:string,arg2:store.LogSourceInput):Promise<logs.Preview>;
 
 export function ProbeOf(arg1:string):Promise<probe.Report>;
+
+export function RenameRemoteEntry(arg1:string,arg2:string,arg3:string):Promise<files.Entry>;
 
 export function ReorderWorkspaces(arg1:Array<string>):Promise<void>;
 

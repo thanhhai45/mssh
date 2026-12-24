@@ -368,12 +368,14 @@ func (current *machine) record(stats []Stats, at int64) {
 }
 
 func (current *machine) prune(containers []Container) {
-	present := make(map[string]bool, len(containers))
+	active := make(map[string]bool, len(containers))
 	for _, container := range containers {
-		present[container.Name] = true
+		if container.Active() {
+			active[container.Name] = true
+		}
 	}
 	for name := range current.history {
-		if !present[name] {
+		if !active[name] {
 			delete(current.history, name)
 		}
 	}

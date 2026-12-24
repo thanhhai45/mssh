@@ -23,6 +23,7 @@ const serverTerminalRoute = createRoute({
     path: '/workspaces/$workspaceId/servers/$serverId',
     component: ServerTerminalPage,
     validateSearch: parseMachineSearch,
+    remountDeps: ({params}) => params.serverId,
     staticData: {fullBleed: true},
 })
 

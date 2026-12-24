@@ -41,13 +41,13 @@ function rangeStart(range: RangeValue): number {
  * empty reason is a session still open.
  */
 const ENDINGS: Record<string, {label: string; variant: 'secondary' | 'destructive' | 'outline'; className?: string}> = {
-    '': {label: 'Open', variant: 'outline', className: 'border-emerald-500/50 text-emerald-600 dark:text-emerald-400'},
+    '': {label: 'Open', variant: 'outline', className: 'border-emerald-500/50 text-emerald-700 dark:text-emerald-400'},
     'closed': {label: 'Disconnected', variant: 'secondary'},
     'ended': {label: 'Ended', variant: 'secondary'},
     'failed': {label: 'Failed', variant: 'destructive'},
     'connection-deleted': {label: 'Connection deleted', variant: 'secondary'},
     'app-quit': {label: 'App quit', variant: 'secondary'},
-    'interrupted': {label: 'Interrupted', variant: 'outline', className: 'border-amber-500/50 text-amber-600 dark:text-amber-400'},
+    'interrupted': {label: 'Interrupted', variant: 'outline', className: 'border-amber-500/50 text-amber-700 dark:text-amber-400'},
 }
 
 /** The cap on rows shown. The export has no cap: it writes every match. */

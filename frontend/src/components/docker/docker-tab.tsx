@@ -4,6 +4,7 @@ import {Search} from 'lucide-react'
 import {Meter} from '@/components/charts/meter'
 import {ContainerPanel} from '@/components/docker/container-panel'
 import {Notice} from '@/components/machine/notice'
+import {ResizableSide} from '@/components/resizable-side'
 import {Input} from '@/components/ui/input'
 import {api, type DockerContainer, type DockerStats} from '@/lib/api'
 import {formatBytes} from '@/lib/bytes'
@@ -234,16 +235,24 @@ export function DockerTab({connectionId, connected, kind, docker, onOpenShell, o
                         )}
                     </div>
                     {selected && (
-                        <ContainerPanel
-                            key={selected.name}
-                            connectionId={connectionId}
-                            container={selected}
-                            stats={statsByName.get(selected.name)}
-                            history={docker.history[selected.name] ?? []}
-                            onClose={() => setSelectedName(null)}
-                            onOpenShell={onOpenShell}
-                            onFollowLogs={onFollowLogs}
-                        />
+                        <ResizableSide
+                            storageKey="mssh-container-panel-width"
+                            label="Resize container details"
+                            initial={384}
+                            min={320}
+                            keep={320}
+                        >
+                            <ContainerPanel
+                                key={selected.name}
+                                connectionId={connectionId}
+                                container={selected}
+                                stats={statsByName.get(selected.name)}
+                                history={docker.history[selected.name] ?? []}
+                                onClose={() => setSelectedName(null)}
+                                onOpenShell={onOpenShell}
+                                onFollowLogs={onFollowLogs}
+                            />
+                        </ResizableSide>
                     )}
                 </div>
             </section>

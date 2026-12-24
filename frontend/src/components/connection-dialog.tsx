@@ -209,7 +209,7 @@ export function ConnectionDialog({
                                                 {KIND_META[kind].hint}
                                             </span>
                                             {ssmToolsError && usesAWS(kind) && (
-                                                <span className="text-xs font-medium text-amber-600 dark:text-amber-500">
+                                                <span className="text-xs font-medium text-amber-700 dark:text-amber-500">
 
                                                 </span>
                                             )}
