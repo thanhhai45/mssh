@@ -117,6 +117,9 @@ jobs:
         # Ubuntu 24.04 no longer ships 4.0 at all. 22.04 has both.
         run: wails build -platform linux/${{ matrix.arch }} -tags webkit2_41
 
+      - name: WebKit leaves goroutine stacks alone
+        run: go test -tags webkit2_41 -v ./internal/jscsignal/...
+
       - name: What the binary needs
         # The newest glibc symbol is the oldest system it can run on.
         run: |
