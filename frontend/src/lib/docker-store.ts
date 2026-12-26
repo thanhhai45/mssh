@@ -50,14 +50,21 @@ function publish(entry: Entry, value: MachineDocker) {
     for (const listener of entry.listeners) listener()
 }
 
+const ACTIVE_STATES = new Set(['running', 'restarting', 'paused'])
+
+export function isActive(container: DockerContainer): boolean {
+    return ACTIVE_STATES.has(container.state)
+}
+
 function withStats(history: Record<string, DockerPoint[]>, update: DockerUpdate): Record<string, DockerPoint[]> {
-    const present = new Set(update.containers.map((container) => container.name))
+    const active = new Set(update.containers.filter(isActive).map((container) => container.name))
     const next: Record<string, DockerPoint[]> = {}
     for (const [name, points] of Object.entries(history)) {
-        if (present.has(name)) next[name] = points
+        if (active.has(name)) next[name] = points
     }
     if (!update.measured) return next
     for (const measured of update.stats) {
+        if (!active.has(measured.name)) continue
         const points = next[measured.name] ?? []
         const last = points.at(-1)
         if (last && last.at >= update.checkedAt) continue

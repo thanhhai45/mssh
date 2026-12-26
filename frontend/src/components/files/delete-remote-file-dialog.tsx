@@ -20,6 +20,7 @@ export function DeleteRemoteFileDialog({sessionId, entry, onCancel, onDeleted, o
     onDeleted: () => void
     onGone: () => void
 }) {
+    const isFolder = entry.isDir && !entry.isLink
     const [deleting, setDeleting] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [blocked, setBlocked] = useState(false)
@@ -28,7 +29,7 @@ export function DeleteRemoteFileDialog({sessionId, entry, onCancel, onDeleted, o
         setDeleting(true)
         setError(null)
         try {
-            await api.deleteRemoteFile(sessionId, entry.path)
+            await (isFolder ? api.deleteRemoteDirectory(sessionId, entry.path) : api.deleteRemoteFile(sessionId, entry.path))
             onDeleted()
         } catch (caught) {
             const failure = remoteFileFailure(caught)
@@ -39,8 +40,11 @@ export function DeleteRemoteFileDialog({sessionId, entry, onCancel, onDeleted, o
             if (failure.kind === 'permission') {
                 setError(`You don't have permission to delete ${entry.name}.`)
                 setBlocked(true)
+            } else if (failure.kind === 'notEmpty') {
+                setError(`${entry.name} is not empty. Delete what is inside it first.`)
+                setBlocked(true)
             } else if (failure.kind === 'directory') {
-                setError(`${entry.name} is now a folder. Only files can be deleted here.`)
+                setError(`${entry.name} is now a folder. Refresh, then delete it again.`)
                 setBlocked(true)
             } else {
                 setError(failure.detail)
@@ -56,8 +60,10 @@ export function DeleteRemoteFileDialog({sessionId, entry, onCancel, onDeleted, o
                     <AlertDialogTitle>Delete “{entry.name}”?</AlertDialogTitle>
                     <AlertDialogDescription>
                         {entry.isLink
-                            ? 'Only the link is removed; the file it points to stays. This cannot be undone.'
-                            : 'The file is removed from the server. This cannot be undone.'}
+                            ? `Only the link is removed; the ${entry.isDir ? 'folder' : 'file'} it points to stays. This cannot be undone.`
+                            : isFolder
+                                ? 'Only an empty folder can be deleted. This cannot be undone.'
+                                : 'The file is removed from the server. This cannot be undone.'}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 {error && <p className="text-sm text-bad">{error}</p>}

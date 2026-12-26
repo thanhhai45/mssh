@@ -444,3 +444,21 @@ func TestForgetPublishesStoppedAndDropsTheSnapshot(t *testing.T) {
 		t.Fatal("the loop kept checking after Forget")
 	}
 }
+
+func TestHistoryEndsWhenAContainerStops(t *testing.T) {
+	current := &machine{history: make(map[string]*ring)}
+	current.record([]Stats{{Name: "web"}, {Name: "cache"}, {Name: "slow"}}, 1)
+	current.prune([]Container{
+		{Name: "web", State: "exited"},
+		{Name: "cache", State: "running"},
+		{Name: "slow", State: "paused"},
+	})
+	if _, found := current.history["web"]; found {
+		t.Error("history of a stopped container is still kept")
+	}
+	for _, name := range []string{"cache", "slow"} {
+		if _, found := current.history[name]; !found {
+			t.Errorf("history of %s was dropped while it is active", name)
+		}
+	}
+}

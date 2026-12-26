@@ -24,14 +24,14 @@ const SWATCH: Record<WorkspaceColor, string> = {
 
 /** Text in the workspace colour, readable on both the light and dark ground. */
 const TEXT: Record<WorkspaceColor, string> = {
-    slate: 'text-slate-600 dark:text-slate-400',
-    red: 'text-red-600 dark:text-red-400',
-    orange: 'text-orange-600 dark:text-orange-400',
-    amber: 'text-amber-600 dark:text-amber-400',
-    green: 'text-green-600 dark:text-green-400',
-    teal: 'text-teal-600 dark:text-teal-400',
-    blue: 'text-blue-600 dark:text-blue-400',
-    violet: 'text-violet-600 dark:text-violet-400',
+    slate: 'text-slate-700 dark:text-slate-400',
+    red: 'text-red-700 dark:text-red-400',
+    orange: 'text-orange-700 dark:text-orange-400',
+    amber: 'text-amber-700 dark:text-amber-400',
+    green: 'text-green-700 dark:text-green-400',
+    teal: 'text-teal-700 dark:text-teal-400',
+    blue: 'text-blue-700 dark:text-blue-400',
+    violet: 'text-violet-700 dark:text-violet-400',
 }
 
 /**

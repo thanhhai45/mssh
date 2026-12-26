@@ -621,6 +621,39 @@ func (app *App) DeleteRemoteFile(sessionID string, remotePath string) error {
 	return files.DeleteFile(client, remotePath)
 }
 
+func (app *App) CreateRemoteDirectory(sessionID string, dir string, name string) (files.Entry, error) {
+	if err := app.requireUnlocked(); err != nil {
+		return files.Entry{}, err
+	}
+	client, err := app.sftpClient(sessionID)
+	if err != nil {
+		return files.Entry{}, err
+	}
+	return files.CreateDirectory(client, dir, name)
+}
+
+func (app *App) DeleteRemoteDirectory(sessionID string, remotePath string) error {
+	if err := app.requireUnlocked(); err != nil {
+		return err
+	}
+	client, err := app.sftpClient(sessionID)
+	if err != nil {
+		return err
+	}
+	return files.DeleteEmptyDirectory(client, remotePath)
+}
+
+func (app *App) RenameRemoteEntry(sessionID string, remotePath string, name string) (files.Entry, error) {
+	if err := app.requireUnlocked(); err != nil {
+		return files.Entry{}, err
+	}
+	client, err := app.sftpClient(sessionID)
+	if err != nil {
+		return files.Entry{}, err
+	}
+	return files.Rename(client, remotePath, name)
+}
+
 // DownloadFile asks where to save a remote file, then starts copying it there.
 // It returns the transfer at once, or one with an empty id when the user
 // cancelled the dialog - not an error. Progress arrives as "transfer:changed".

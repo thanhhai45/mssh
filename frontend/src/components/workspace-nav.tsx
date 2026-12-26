@@ -1,9 +1,11 @@
 import {useState} from 'react'
-import {Link, useNavigate, useRouterState} from '@tanstack/react-router'
-import {ChevronRight, Copy, MoreHorizontal, Pencil, Plus, Server as ServerIcon, Trash2} from 'lucide-react'
+import {useNavigate, useRouterState} from '@tanstack/react-router'
+import {ChevronRight, MoreHorizontal, Pencil, Plus, Server as ServerIcon, Trash2} from 'lucide-react'
 
 import {ConnectionDialog} from '@/components/connection-dialog'
+import {ConnectionRows, NewConnectionButton, type ConnectionActions} from '@/components/connection-list'
 import {WorkspaceDialog} from '@/components/workspace-dialog'
+import {WorkspacePopover} from '@/components/workspace-popover'
 import {
     AlertDialog,
     AlertDialogAction,
@@ -30,19 +32,16 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
     SidebarMenuSub,
-    SidebarMenuSubButton,
     SidebarMenuSubItem,
+    useSidebar,
 } from '@/components/ui/sidebar'
 import {
-    describeConnection,
     errorMessage,
-    sessionDotClass,
     toConnectionInput,
     type Connection,
     type Workspace,
 } from '@/lib/api'
 import {accentEdgeClass, swatchClass} from '@/lib/colors'
-import {KindIcon} from '@/components/kind-icon'
 import {useTabs} from '@/lib/tabs-store'
 import {cn} from '@/lib/utils'
 import {useWorkspaces} from '@/lib/workspaces-store'
@@ -52,40 +51,13 @@ type PendingDelete =
     | {type: 'workspace'; workspace: Workspace}
     | {type: 'connection'; connection: Connection}
 
-/**
- * The dot beside a connection, and how many terminals it has open.
- *
- * One machine can have several tabs now, so the dot takes the colour of the
- * most notable state among them — see STATE_PRIORITY in the tabs store.
- */
-function ConnectionDot({connectionId}: {connectionId: string}) {
-    const {summaryOf} = useTabs()
-    const summary = summaryOf(connectionId)
-
-    return (
-        <>
-            <span
-                className={cn(
-                    'size-1.5 shrink-0 rounded-full transition-colors duration-200',
-                    sessionDotClass(summary.state),
-                )}
-            />
-            {/* Only from two tabs up. Visiting a machine opens one empty tab,
-                so a "1" on every row you have ever clicked says nothing. */}
-            {summary.count > 1 && (
-                <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
-                    {summary.count}
-                </span>
-            )}
-        </>
-    )
-}
-
 export function WorkspaceNav() {
     const pathname = useRouterState({select: (s) => s.location.pathname})
     const navigate = useNavigate()
     const {workspaces, connections, createConnection, deleteWorkspace, deleteConnection} = useWorkspaces()
     const {summaryOf} = useTabs()
+    const {state: sidebarState, isMobile} = useSidebar()
+    const collapsed = sidebarState === 'collapsed' && !isMobile
 
     // Both dialogs are mounted only while open, so they never hold stale state.
     const [workspaceDialog, setWorkspaceDialog] = useState<Workspace | null | undefined>(undefined)
@@ -155,6 +127,21 @@ export function WorkspaceNav() {
                     const connectedCount = list.filter(
                         (connect) => summaryOf(connect.id).state === 'connected'
                     ).length
+                    // The stripe is the workspace colour's main job: telling two
+                    // of them apart while scanning down the sidebar.
+                    const buttonClassName = cn(
+                        'border-l-2 transition-colors',
+                        isActiveGroup ? accentEdgeClass(workspace.color) : 'border-l-transparent',
+                    )
+                    const newConnection = () => setConnectionDialog({workspace, connection: null})
+                    const actions: ConnectionActions = {
+                        onEdit: (connection) => setConnectionDialog({workspace, connection}),
+                        onDuplicate: (connection) => void duplicateConnection(workspace, connection),
+                        onDelete: (connection) => {
+                            setDeleteError(null)
+                            setPending({type: 'connection', connection})
+                        },
+                    }
 
                     return (
                         <Collapsible
@@ -163,35 +150,37 @@ export function WorkspaceNav() {
                             className="group/collapsible"
                         >
                             <SidebarMenuItem>
-                                <CollapsibleTrigger asChild>
-                                    <SidebarMenuButton
-                                        tooltip={workspace.name}
-                                        // The stripe is the workspace colour's
-                                        // main job: telling two of them apart
-                                        // while scanning down the sidebar.
-                                        className={cn(
-                                            'border-l-2 transition-colors',
-                                            isActiveGroup
-                                                ? accentEdgeClass(workspace.color)
-                                                : 'border-l-transparent',
-                                        )}
+                                {collapsed ? (
+                                    <WorkspacePopover
+                                        workspace={workspace}
+                                        connections={list}
+                                        connectedCount={connectedCount}
+                                        buttonClassName={buttonClassName}
+                                        actions={actions}
+                                        onNewConnection={newConnection}
                                     >
                                         <ServerIcon/>
-                                        <span className="flex-1 truncate">{workspace.name}</span>
-                                        {list.length > 0 && (
-                                            <span className={cn('shrink-0 text-xs tabular-nums', connectedCount > 0 ? 'text-emerald-600 dark:text-emerald-500' : 'text-muted-foreground')}>
-                                                {connectedCount > 0 ? `${connectedCount}/${list.length}` : list.length}
-                                            </span>
-                                        )}
-                                        <span
-                                            className={cn(
-                                                'size-2 shrink-0 rounded-full',
-                                                swatchClass(workspace.color),
+                                    </WorkspacePopover>
+                                ) : (
+                                    <CollapsibleTrigger asChild>
+                                        <SidebarMenuButton className={buttonClassName}>
+                                            <ServerIcon/>
+                                            <span className="flex-1 truncate">{workspace.name}</span>
+                                            {list.length > 0 && (
+                                                <span className={cn('shrink-0 text-xs tabular-nums', connectedCount > 0 ? 'text-emerald-700 dark:text-emerald-500' : 'text-muted-foreground')}>
+                                                    {connectedCount > 0 ? `${connectedCount}/${list.length}` : list.length}
+                                                </span>
                                             )}
-                                        />
-                                        <ChevronRight className="transition-transform group-data-[state=open]/collapsible:rotate-90"/>
-                                    </SidebarMenuButton>
-                                </CollapsibleTrigger>
+                                            <span
+                                                className={cn(
+                                                    'size-2 shrink-0 rounded-full',
+                                                    swatchClass(workspace.color),
+                                                )}
+                                            />
+                                            <ChevronRight className="transition-transform group-data-[state=open]/collapsible:rotate-90"/>
+                                        </SidebarMenuButton>
+                                    </CollapsibleTrigger>
+                                )}
 
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
@@ -202,7 +191,7 @@ export function WorkspaceNav() {
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent side="right" align="start" className="w-44">
                                         <DropdownMenuItem
-                                            onClick={() => setConnectionDialog({workspace, connection: null})}
+                                            onClick={newConnection}
                                         >
                                             <Plus/>
                                             <span>New connection</span>
@@ -227,101 +216,9 @@ export function WorkspaceNav() {
 
                                 <CollapsibleContent>
                                     <SidebarMenuSub>
-                                        {list.map((connection) => {
-                                            const to = `${groupPath}/servers/${connection.id}`
-                                            return (
-                                                <SidebarMenuSubItem
-                                                    key={connection.id}
-                                                    className="group/conn relative"
-                                                >
-                                                    <SidebarMenuSubButton
-                                                        asChild
-                                                        isActive={pathname === to}
-                                                        className="h-auto py-1.5 pr-8"
-                                                    >
-                                                        <Link to={to}>
-                                                            <ConnectionDot connectionId={connection.id}/>
-                                                            <KindIcon kind={connection.kind} className="size-3.5 shrink-0 text-muted-foreground"/>
-                                                            <div className="flex min-w-0 flex-col leading-tight">
-                                                                <span className="truncate">
-                                                                    {connection.name}
-                                                                </span>
-                                                                <span className="truncate text-xs text-muted-foreground">
-                                                                    {describeConnection(connection)}
-                                                                </span>
-                                                            </div>
-                                                        </Link>
-                                                    </SidebarMenuSubButton>
-
-                                                    <DropdownMenu>
-                                                        <DropdownMenuTrigger asChild>
-                                                            <button
-                                                                type="button"
-                                                                className="absolute right-1 top-2 flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition hover:bg-sidebar-accent focus-visible:opacity-100 group-hover/conn:opacity-100"
-                                                            >
-                                                                <MoreHorizontal className="size-3.5"/>
-                                                                <span className="sr-only">
-                                                                    Connection actions
-                                                                </span>
-                                                            </button>
-                                                        </DropdownMenuTrigger>
-                                                        <DropdownMenuContent
-                                                            side="right"
-                                                            align="start"
-                                                            className="w-40"
-                                                        >
-                                                            <DropdownMenuItem
-                                                                onClick={() =>
-                                                                    setConnectionDialog({workspace, connection})
-                                                                }
-                                                            >
-                                                                <Pencil/>
-                                                                <span>Edit</span>
-                                                            </DropdownMenuItem>
-                                                            <DropdownMenuItem
-                                                                onClick={() =>
-                                                                    duplicateConnection(workspace, connection)
-                                                                }
-                                                            >
-                                                                <Copy/>
-                                                                <span>Duplicate</span>
-                                                            </DropdownMenuItem>
-                                                            <DropdownMenuSeparator/>
-                                                            <DropdownMenuItem
-                                                                variant="destructive"
-                                                                onClick={() => {
-                                                                    setDeleteError(null)
-                                                                    setPending({type: 'connection', connection})
-                                                                }}
-                                                            >
-                                                                <Trash2/>
-                                                                <span>Delete</span>
-                                                            </DropdownMenuItem>
-                                                        </DropdownMenuContent>
-                                                    </DropdownMenu>
-                                                </SidebarMenuSubItem>
-                                            )
-                                        })}
-
-                                        {list.length === 0 && (
-                                            <SidebarMenuSubItem>
-                                                <span className="block px-2 py-1.5 text-xs text-muted-foreground">
-                                                    No connections yet
-                                                </span>
-                                            </SidebarMenuSubItem>
-                                        )}
-
+                                        <ConnectionRows workspace={workspace} connections={list} actions={actions}/>
                                         <SidebarMenuSubItem>
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    setConnectionDialog({workspace, connection: null})
-                                                }
-                                                className="flex h-7 w-full min-w-0 -translate-x-px items-center gap-2 rounded-md px-2 text-xs text-muted-foreground outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                                            >
-                                                <Plus className="size-3.5 shrink-0"/>
-                                                <span>New connection</span>
-                                            </button>
+                                            <NewConnectionButton onClick={newConnection}/>
                                         </SidebarMenuSubItem>
                                     </SidebarMenuSub>
                                 </CollapsibleContent>

@@ -29,10 +29,11 @@ export function TerminalSettingsSync() {
             theme,
         })
 
-        document.documentElement.style.setProperty(
-            '--terminal-background',
-            theme.background ?? '#000000',
-        )
+        const root = document.documentElement.style
+        root.setProperty('--terminal-background', theme.background ?? '#000000')
+        root.setProperty('--terminal-foreground', theme.foreground ?? '#ffffff')
+        root.setProperty('--terminal-warn', theme.yellow ?? '#d29922')
+        root.setProperty('--terminal-bad', theme.brightRed ?? theme.red ?? '#ff7b72')
     }, [settings, resolvedTheme])
 
     return null

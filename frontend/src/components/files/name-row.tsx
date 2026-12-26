@@ -1,29 +1,39 @@
 import {useState} from 'react'
-import {FilePlus} from 'lucide-react'
+import type {LucideIcon} from 'lucide-react'
 
 import {Input} from '@/components/ui/input'
-import {api, remoteFileFailure, type RemoteEntry, type RemoteFileFailure} from '@/lib/api'
-import type {SessionId} from '@/lib/ids'
+import {remoteFileFailure, type RemoteEntry, type RemoteFileFailure} from '@/lib/api'
 import {cn} from '@/lib/utils'
 
-export function NewFileRow({sessionId, dir, onCreated, onCancel}: {
-    sessionId: SessionId
-    dir: string
-    onCreated: (entry: RemoteEntry) => void
+export function NameRow({icon: Icon, label, hint, busyText, initialName = '', selectTo, submit, explain, onDone, onCancel}: {
+    icon: LucideIcon
+    label: string
+    hint: string
+    busyText: string
+    initialName?: string
+    selectTo?: number
+    submit: (name: string) => Promise<RemoteEntry>
+    explain: (failure: RemoteFileFailure, name: string) => string
+    onDone: (entry: RemoteEntry) => void
     onCancel: () => void
 }) {
-    const [name, setName] = useState('')
+    const [name, setName] = useState(initialName)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    async function create() {
+    async function save() {
         const trimmed = name.trim()
+        if (initialName && (name === initialName || trimmed === initialName)) {
+            onCancel()
+            return
+        }
         setBusy(true)
         setError(null)
         try {
-            onCreated(await api.createRemoteFile(sessionId, dir, trimmed))
-        } catch (failure) {
-            setError(createFailureMessage(remoteFileFailure(failure), trimmed, dir))
+            onDone(await submit(trimmed))
+        } catch (caught) {
+            const failure = remoteFileFailure(caught)
+            setError(failure.kind === 'badName' ? asSentence(failure.detail) : explain(failure, trimmed))
             setBusy(false)
         }
     }
@@ -31,15 +41,16 @@ export function NewFileRow({sessionId, dir, onCreated, onCancel}: {
     return (
         <li className="border-b px-4 py-2" data-keeps-escape>
             <div className="flex items-center gap-2">
-                <FilePlus className="size-4 shrink-0 text-muted-foreground"/>
+                <Icon className="size-4 shrink-0 text-muted-foreground"/>
                 <Input
                     autoFocus
                     value={name}
                     readOnly={busy}
-                    placeholder="File name"
-                    aria-label="New file name"
+                    placeholder={label}
+                    aria-label={label}
                     aria-invalid={error !== null}
                     className="h-7 font-mono text-sm"
+                    onFocus={(event) => event.target.setSelectionRange(0, selectTo ?? event.target.value.length)}
                     onChange={(event) => {
                         setName(event.target.value)
                         setError(null)
@@ -47,7 +58,7 @@ export function NewFileRow({sessionId, dir, onCreated, onCancel}: {
                     onKeyDown={(event) => {
                         if (event.key === 'Enter') {
                             event.preventDefault()
-                            if (!busy) void create()
+                            if (!busy) void save()
                         } else if (event.key === 'Escape') {
                             event.preventDefault()
                             onCancel()
@@ -59,25 +70,10 @@ export function NewFileRow({sessionId, dir, onCreated, onCancel}: {
                 />
             </div>
             <p className={cn('mt-1 pl-6 text-sm', error ? 'text-bad' : 'text-muted-foreground')}>
-                {error ?? (busy ? 'Creating…' : 'Return to create · Esc to cancel')}
+                {error ?? (busy ? busyText : hint)}
             </p>
         </li>
     )
-}
-
-function createFailureMessage(failure: RemoteFileFailure, name: string, dir: string): string {
-    switch (failure.kind) {
-        case 'permission':
-            return `You don't have permission to create files in ${dir}.`
-        case 'exists':
-            return `${name} already exists.`
-        case 'notFound':
-            return `${dir} is no longer there. Refresh to see where you are.`
-        case 'badName':
-            return asSentence(failure.detail)
-        default:
-            return failure.detail
-    }
 }
 
 function asSentence(text: string): string {

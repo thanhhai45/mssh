@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useState} from 'react'
+import {useCallback, useEffect, useRef, useState} from 'react'
 import {
     ArrowDown,
     ArrowUp,
@@ -8,7 +8,10 @@ import {
     FilePlus,
     FileSymlink,
     Folder,
+    FolderPlus,
     FolderSymlink,
+    Pencil,
+    Plus,
     RefreshCw,
     Trash2,
     Upload,
@@ -16,8 +19,15 @@ import {
 } from 'lucide-react'
 
 import {DeleteRemoteFileDialog} from '@/components/files/delete-remote-file-dialog'
-import {NewFileRow} from '@/components/files/new-file-row'
+import {NewEntryRow, type NewEntryKind} from '@/components/files/new-entry-row'
+import {RenameRow} from '@/components/files/rename-row'
 import {Button} from '@/components/ui/button'
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import {Input} from '@/components/ui/input'
 import {Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle} from '@/components/ui/sheet'
 import {
@@ -139,7 +149,9 @@ function Browser({sessionId, initialPath, remember}: {
     const [shown, setShown] = useState<RemoteListing | null>(null)
     const [actionError, setActionError] = useState<string | null>(null)
     const [info, setInfo] = useState<string | null>(null)
-    const [creatingIn, setCreatingIn] = useState<string | null>(null)
+    const [creating, setCreating] = useState<{dir: string; kind: NewEntryKind} | null>(null)
+    const [renaming, setRenaming] = useState<string | null>(null)
+    const chosenKind = useRef<NewEntryKind | null>(null)
     const [highlighted, setHighlighted] = useState<string | null>(null)
     const [deleting, setDeleting] = useState<RemoteEntry | null>(null)
 
@@ -208,11 +220,19 @@ function Browser({sessionId, initialPath, remember}: {
         }
     }
 
-    function startNewFile() {
+    function startNew(kind: NewEntryKind) {
         if (!shown) return
         setActionError(null)
         setInfo(null)
-        setCreatingIn(shown.path)
+        setRenaming(null)
+        setCreating({dir: shown.path, kind})
+    }
+
+    function finishNaming(entry: RemoteEntry) {
+        setCreating(null)
+        setRenaming(null)
+        setHighlighted(entry.path)
+        reload()
     }
 
     function reload() {
@@ -260,16 +280,34 @@ function Browser({sessionId, initialPath, remember}: {
                 >
                     <RefreshCw className={cn(loading && 'animate-spin')}/>
                 </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    title={shown ? `New empty file in ${shown.path}` : undefined}
-                    onClick={startNewFile}
-                    disabled={!shown}
-                >
-                    <FilePlus/>
-                    New file
-                </Button>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" disabled={!shown}>
+                            <Plus/>
+                            New
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                        align="end"
+                        className="w-40"
+                        onCloseAutoFocus={(event) => {
+                            const kind = chosenKind.current
+                            chosenKind.current = null
+                            if (!kind) return
+                            event.preventDefault()
+                            startNew(kind)
+                        }}
+                    >
+                        <DropdownMenuItem onSelect={() => { chosenKind.current = 'file' }}>
+                            <FilePlus/>
+                            <span>File</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => { chosenKind.current = 'folder' }}>
+                            <FolderPlus/>
+                            <span>Folder</span>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
                 <Button
                     variant="outline"
                     size="sm"
@@ -313,27 +351,38 @@ function Browser({sessionId, initialPath, remember}: {
             )}
 
             <ul className="min-h-0 flex-1 overflow-y-auto py-1">
-                {shown && creatingIn === shown.path && (
-                    <NewFileRow
+                {shown && creating?.dir === shown.path && (
+                    <NewEntryRow
+                        key={creating.kind}
                         sessionId={sessionId}
                         dir={shown.path}
-                        onCancel={() => setCreatingIn(null)}
-                        onCreated={(entry) => {
-                            setCreatingIn(null)
-                            setHighlighted(entry.path)
-                            reload()
-                        }}
+                        kind={creating.kind}
+                        onCancel={() => setCreating(null)}
+                        onCreated={finishNaming}
                     />
                 )}
-                {shown && shown.entries.length === 0 && creatingIn !== shown.path && (
+                {shown && shown.entries.length === 0 && creating?.dir !== shown.path && (
                     <li className="px-4 py-6 text-center text-sm text-muted-foreground">This directory is empty.</li>
                 )}
-                {shown?.entries.map((entry) => (
+                {shown?.entries.map((entry) => renaming === entry.path ? (
+                    <RenameRow
+                        key={entry.path}
+                        sessionId={sessionId}
+                        entry={entry}
+                        onCancel={() => setRenaming(null)}
+                        onRenamed={finishNaming}
+                    />
+                ) : (
                     <EntryRow
                         key={entry.path}
                         entry={entry}
                         onOpen={() => setPath(entry.path)}
                         onDownload={() => void download(entry)}
+                        onRename={() => {
+                            setInfo(null)
+                            setCreating(null)
+                            setRenaming(entry.path)
+                        }}
                         onDelete={() => {
                             setInfo(null)
                             setDeleting(entry)
@@ -381,10 +430,11 @@ function Browser({sessionId, initialPath, remember}: {
     )
 }
 
-function EntryRow({entry, onOpen, onDownload, onDelete, highlighted}: {
+function EntryRow({entry, onOpen, onDownload, onRename, onDelete, highlighted}: {
     entry: RemoteEntry
     onOpen: () => void
     onDownload: () => void
+    onRename: () => void
     onDelete: () => void
     highlighted: boolean
 }) {
@@ -408,37 +458,17 @@ function EntryRow({entry, onOpen, onDownload, onDelete, highlighted}: {
         highlighted && 'bg-ok/15',
     )
 
-    // A directory opens on a click, the way a link would. A file does nothing
-    // on a click - downloading means a dialog, which should never be a surprise -
-    // and has its own button, plus a double click for those who expect one.
-    if (entry.isDir) {
-        return (
-            <li>
-                <button type="button" className={cn(row, 'hover:bg-accent')} title={details} onClick={onOpen}>
-                    {content}
-                    {/* Where a file has its Download button, so the columns line up. */}
-                    <span className="size-6 shrink-0"/>
-                    <span className="size-6 shrink-0"/>
-                </button>
-            </li>
-        )
-    }
-    return (
-        <li
-            ref={highlighted ? (node) => node?.scrollIntoView({block: 'nearest'}) : undefined}
-            className={cn(row, 'group hover:bg-accent')}
-            title={details}
-            onDoubleClick={onDownload}
-        >
-            {content}
+    const changes = (
+        <>
             <Button
                 variant="ghost"
                 size="icon-xs"
-                title="Download"
-                className="text-muted-foreground hover:text-foreground"
-                onClick={onDownload}
+                title="Rename"
+                className="text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100"
+                onClick={onRename}
+                onDoubleClick={(event) => event.stopPropagation()}
             >
-                <Download/>
+                <Pencil/>
             </Button>
             <Button
                 variant="ghost"
@@ -450,6 +480,38 @@ function EntryRow({entry, onOpen, onDownload, onDelete, highlighted}: {
             >
                 <Trash2/>
             </Button>
+        </>
+    )
+    const scrollHere = highlighted ? (node: HTMLLIElement | null) => node?.scrollIntoView({block: 'nearest'}) : undefined
+
+    // A directory opens on a click, the way a link would. A file does nothing
+    // on a click - downloading means a dialog, which should never be a surprise -
+    // and has its own button, plus a double click for those who expect one.
+    if (entry.isDir) {
+        return (
+            <li ref={scrollHere} className={cn(row, 'group py-0 pl-0 hover:bg-accent')} title={details}>
+                <button type="button" className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-4 text-left" onClick={onOpen}>
+                    {content}
+                    {/* Where a file has its Download button, so the columns line up. */}
+                    <span className="size-6 shrink-0"/>
+                </button>
+                {changes}
+            </li>
+        )
+    }
+    return (
+        <li ref={scrollHere} className={cn(row, 'group hover:bg-accent')} title={details} onDoubleClick={onDownload}>
+            {content}
+            <Button
+                variant="ghost"
+                size="icon-xs"
+                title="Download"
+                className="text-muted-foreground hover:text-foreground"
+                onClick={onDownload}
+            >
+                <Download/>
+            </Button>
+            {changes}
         </li>
     )
 }

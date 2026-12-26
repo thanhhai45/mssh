@@ -63,6 +63,7 @@ body {
 }
 
 :root {
+    color-scheme: light;
     /* Light: the same navy family as dark, turned the other way round, so
        the two read as one app. The design only drew dark; this is derived. */
     --background: #EEF2F7;
@@ -75,20 +76,21 @@ body {
     --popover-foreground: #152030;
     --primary: #6E5CE6;
     --primary-foreground: #FFFFFF;
+    --primary-hover-mix: #000000;
     --secondary: #E2E8F0;
     --secondary-foreground: #152030;
     --muted: #E2E8F0;
-    --muted-foreground: #5B6B80;
+    --muted-foreground: #58687C;
     --accent: #E2E8F0;
     --accent-foreground: #152030;
-    --destructive: #D4472F;
+    --destructive: #A73623;
     --border: rgba(21, 32, 48, 0.12);
     --input: rgba(21, 32, 48, 0.2);
     --ring: #6E5CE6;
-    --ok: #2E9E6B;
-    --warn: #B7811C;
-    --bad: #D4472F;
-    --info: #2F86C8;
+    --ok: #21704C;
+    --warn: #845D14;
+    --bad: #B13925;
+    --info: #266BA0;
     --chart-1: #6E5CE6;
     --chart-2: #2F86C8;
     --chart-3: #2E9E6B;
@@ -106,6 +108,7 @@ body {
 }
 
 .dark {
+    color-scheme: dark;
     /* From docs/mssh app redesign.html, screens 1–9. */
     --background: #0A1018;          /* the window, around the panels */
     --foreground: #DCE4EE;
@@ -117,13 +120,14 @@ body {
     --popover-foreground: #DCE4EE;
     --primary: #9B8CFF;             /* default accent; a workspace colour overrides it */
     --primary-foreground: #101823;
+    --primary-hover-mix: #FFFFFF;
     --secondary: #1E2B3E;           /* the selected segment in the subnav */
     --secondary-foreground: #FFFFFF;
     --muted: #1E2B3E;
     --muted-foreground: #8FA1B7;
     --accent: #1E2B3E;
     --accent-foreground: #FFFFFF;
-    --destructive: #F0705A;
+    --destructive: #F38C7A;
     --border: rgba(160, 185, 215, 0.12);
     --input: rgba(160, 185, 215, 0.22);
     --ring: #9B8CFF;
@@ -156,5 +160,16 @@ body {
     }
   html {
     @apply font-sans;
+    }
+}
+
+@layer components {
+    .terminal-surface {
+        --foreground: var(--terminal-foreground);
+        --muted-foreground: color-mix(in srgb, var(--terminal-foreground) 75%, var(--terminal-background));
+        --warn: var(--terminal-warn);
+        --bad: var(--terminal-bad);
+        background-color: var(--terminal-background);
+        color: var(--terminal-foreground);
     }
 }

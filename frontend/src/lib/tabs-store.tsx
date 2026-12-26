@@ -1,4 +1,4 @@
-import {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react'
+import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react'
 
 import {api, type SessionState} from '@/lib/api'
 import {asSessionId, newTabId, type SessionId, type TabId} from '@/lib/ids'
@@ -16,6 +16,7 @@ export type Tab = {
     id: TabId
     connectionId: string
     sessionId: SessionId | null
+    connecting?: boolean
     title?: string
     startInput?: string
 }
@@ -54,6 +55,8 @@ type TabsContextValue = {
     ensureTab: (connectionId: string) => void
     clearStartInput: (tabId: TabId) => void
     closeTab: (tabId: TabId) => void
+    isTabClosed: (tabId: TabId) => boolean
+    setConnecting: (tabId: TabId, connecting: boolean) => void
     setSession: (tabId: TabId, sessionId: SessionId | null) => void
     summaryOf: (connectionId: string) => ConnectionSummary
 }
@@ -63,6 +66,7 @@ const TabsContext = createContext<TabsContextValue | undefined>(undefined)
 export function TabsProvider({children}: {children: React.ReactNode}) {
     const [tabs, setTabs] = useState<Tab[]>([])
     const [active, setActive] = useState<Record<string, TabId>>({})
+    const closedTabs = useRef(new Set<TabId>())
     const {stateOf} = useSessionStatus()
 
     useEffect(() => {
@@ -104,6 +108,7 @@ export function TabsProvider({children}: {children: React.ReactNode}) {
     }, [])
 
     const closeTab = useCallback((tabId: TabId) => {
+        closedTabs.current.add(tabId)
         setTabs((previous) => {
             const closing = previous.find((tab) => tab.id === tabId)
             if (!closing) return previous
@@ -138,6 +143,12 @@ export function TabsProvider({children}: {children: React.ReactNode}) {
         })
     }, [])
 
+    const isTabClosed = useCallback((tabId: TabId) => closedTabs.current.has(tabId), [])
+
+    const setConnecting = useCallback((tabId: TabId, connecting: boolean) => {
+        setTabs((previous) => previous.map((tab) => (tab.id === tabId ? {...tab, connecting} : tab)))
+    }, [])
+
     const setSession = useCallback((tabId: TabId, sessionId: SessionId | null) => {
         setTabs((previous) => previous.map((tab) => (tab.id === tabId ? {...tab, sessionId} : tab)))
     }, [])
@@ -161,6 +172,8 @@ export function TabsProvider({children}: {children: React.ReactNode}) {
             ensureTab,
             clearStartInput,
             closeTab,
+            isTabClosed,
+            setConnecting,
             setSession,
             summaryOf: (connectionId: string): ConnectionSummary => {
                 const mine = tabsFor(connectionId)
@@ -178,7 +191,7 @@ export function TabsProvider({children}: {children: React.ReactNode}) {
                 return {count: mine.length, state: worst}
             },
         }
-    }, [tabs, active, stateOf, focusTab, openTab, ensureTab, clearStartInput, closeTab, setSession])
+    }, [tabs, active, stateOf, focusTab, openTab, ensureTab, clearStartInput, closeTab, isTabClosed, setConnecting, setSession])
 
     return <TabsContext.Provider value={value}>{children}</TabsContext.Provider>
 }

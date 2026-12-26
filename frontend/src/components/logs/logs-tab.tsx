@@ -459,7 +459,7 @@ export function LogsTab({connectionId, connectionName, connected, sessionId, kin
                     <div
                         ref={scroller}
                         onScroll={handleScroll}
-                        className="absolute inset-0 overflow-auto bg-[var(--terminal-background)] py-2"
+                        className="absolute inset-0 overflow-auto terminal-surface py-2"
                         role="log"
                         aria-live="off"
                     >

@@ -10,6 +10,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
 
+	"mssh/internal/jscsignal"
 	"mssh/internal/session"
 	"mssh/internal/store"
 )
@@ -24,7 +25,9 @@ var assets embed.FS
 var icon []byte
 
 func main() {
-	moveJavaScriptCoreSignal()
+	if err := jscsignal.Install(); err != nil {
+		log.Printf("mssh: %v", err)
+	}
 	dbPath, err := store.DefaultPath()
 	if err != nil {
 		log.Fatalf("mssh: %v", err)

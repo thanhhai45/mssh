@@ -36,7 +36,7 @@ export function Panel({title, value, detail, aside, state = 'live', message, cla
             {state === 'loading' && <p className="text-sm text-muted-foreground">{message ?? 'Collecting…'}</p>}
             {state === 'error' && <p className="text-sm text-bad">{message}</p>}
             {(state === 'live' || state === 'stale') && (
-                <div className={cn('flex min-w-0 flex-col gap-3', state === 'stale' && 'opacity-60')}>{children}</div>
+                <div className={cn('flex min-w-0 flex-col gap-3', state === 'stale' && 'opacity-80')}>{children}</div>
             )}
         </section>
     )
