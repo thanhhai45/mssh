@@ -76,7 +76,7 @@ func installPackage(kind Kind, file string) error {
 	}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) && (exit.ExitCode() == 126 || exit.ExitCode() == 127) {
-		return errors.New("Administrator permission was not given")
+		return errors.New("administrator permission was not given")
 	}
 	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
 	return fmt.Errorf("the package manager failed: %s", lines[len(lines)-1])

@@ -516,6 +516,20 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class UpdateBlockers {
+	    sessions: number;
+	    transfers: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new UpdateBlockers(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sessions = source["sessions"];
+	        this.transfers = source["transfers"];
+	    }
+	}
 
 }
 
@@ -1164,6 +1178,35 @@ export namespace transport {
 	        this.keyType = source["keyType"];
 	        this.fingerprint = source["fingerprint"];
 	        this.knownHostsPath = source["knownHostsPath"];
+	    }
+	}
+
+}
+
+export namespace update {
+	
+	export class State {
+	    phase: string;
+	    current: string;
+	    latest: string;
+	    percent: number;
+	    manual: boolean;
+	    message: string;
+	    notesUrl: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new State(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.phase = source["phase"];
+	        this.current = source["current"];
+	        this.latest = source["latest"];
+	        this.percent = source["percent"];
+	        this.manual = source["manual"];
+	        this.message = source["message"];
+	        this.notesUrl = source["notesUrl"];
 	    }
 	}
 

@@ -14,6 +14,10 @@ export function ChangePassphrase(arg1, arg2) {
   return window['go']['main']['App']['ChangePassphrase'](arg1, arg2);
 }
 
+export function CheckForUpdate() {
+  return window['go']['main']['App']['CheckForUpdate']();
+}
+
 export function CheckSSMTools() {
   return window['go']['main']['App']['CheckSSMTools']();
 }
@@ -102,6 +106,10 @@ export function DownloadFile(arg1, arg2) {
   return window['go']['main']['App']['DownloadFile'](arg1, arg2);
 }
 
+export function DownloadUpdate() {
+  return window['go']['main']['App']['DownloadUpdate']();
+}
+
 export function ExportSessionLog(arg1, arg2) {
   return window['go']['main']['App']['ExportSessionLog'](arg1, arg2);
 }
@@ -140,6 +148,10 @@ export function HostKeyQuestion(arg1) {
 
 export function ImportAWSFromShell(arg1) {
   return window['go']['main']['App']['ImportAWSFromShell'](arg1);
+}
+
+export function InstallUpdate() {
+  return window['go']['main']['App']['InstallUpdate']();
 }
 
 export function ListConnections(arg1) {
@@ -254,6 +266,10 @@ export function SetSetting(arg1, arg2) {
   return window['go']['main']['App']['SetSetting'](arg1, arg2);
 }
 
+export function SetUpdateAutomatic(arg1) {
+  return window['go']['main']['App']['SetUpdateAutomatic'](arg1);
+}
+
 export function SetWorkspaceAWSSecret(arg1, arg2, arg3) {
   return window['go']['main']['App']['SetWorkspaceAWSSecret'](arg1, arg2, arg3);
 }
@@ -290,12 +306,24 @@ export function UnwatchDocker(arg1) {
   return window['go']['main']['App']['UnwatchDocker'](arg1);
 }
 
+export function UpdateAutomatic() {
+  return window['go']['main']['App']['UpdateAutomatic']();
+}
+
+export function UpdateBlockers() {
+  return window['go']['main']['App']['UpdateBlockers']();
+}
+
 export function UpdateConnection(arg1, arg2) {
   return window['go']['main']['App']['UpdateConnection'](arg1, arg2);
 }
 
 export function UpdateLogSource(arg1, arg2) {
   return window['go']['main']['App']['UpdateLogSource'](arg1, arg2);
+}
+
+export function UpdateState() {
+  return window['go']['main']['App']['UpdateState']();
 }
 
 export function UpdateWorkspace(arg1, arg2) {

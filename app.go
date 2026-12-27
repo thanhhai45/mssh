@@ -15,6 +15,7 @@ import (
 	"mssh/internal/session"
 	"mssh/internal/store"
 	"mssh/internal/transport"
+	"mssh/internal/update"
 	"mssh/internal/vault"
 	"os"
 	"path"
@@ -50,6 +51,7 @@ type App struct {
 	probes  *probe.Prober
 	logs    *logs.Follower
 	docker  *docker.Watcher
+	updates *update.Updater
 
 	vault      *vault.Vault
 	lock       *applock.Guard
@@ -89,6 +91,7 @@ func NewApp(
 	app.probes = probe.NewProber(sessions.RunnerFor, app.emitProbe)
 	app.logs = logs.NewFollower(sessions.RunnerFor, app.emitLogs)
 	app.docker = docker.NewWatcher(sessions.RunnerFor, app.emitDocker)
+	app.updates = app.newUpdater()
 	return app, nil
 }
 
@@ -97,6 +100,7 @@ func NewApp(
 func (app *App) startup(startupContext context.Context) {
 	app.appContext = startupContext
 	app.lock.Start()
+	app.startUpdates(startupContext)
 
 	// Running the user's login shell costs most of a second. Do it now, in the
 	// background, rather than when somebody is waiting for a connection.
@@ -111,6 +115,7 @@ func (app *App) startup(startupContext context.Context) {
 // st.Close: CloseAll can still write "app-quit" for every open session.
 func (app *App) shutdown(shutdownContext context.Context) {
 	app.lock.Stop()
+	app.updates.Stop()
 	// Transfers first: removing a partial upload needs its session still open.
 	app.metrics.StopAll()
 	app.probes.StopAll()
