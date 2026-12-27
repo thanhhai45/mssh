@@ -1,6 +1,7 @@
 import {createRootRoute, createRoute, createRouter} from '@tanstack/react-router'
 
 import {parseMachineSearch} from '@/lib/machine-tabs'
+import {AboutPage} from '@/routes/about-page'
 import {HistoryPage} from '@/routes/history-page'
 import {RootLayout} from '@/routes/root-layout'
 import {SecurityPage} from '@/routes/security-page'
@@ -45,7 +46,13 @@ const securityRoute = createRoute({
     component: SecurityPage,
 })
 
-const routeTree = rootRoute.addChildren([workspacesRoute, serverTerminalRoute, themesRoute, historyRoute, securityRoute])
+const aboutRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/about',
+    component: AboutPage,
+})
+
+const routeTree = rootRoute.addChildren([workspacesRoute, serverTerminalRoute, themesRoute, historyRoute, securityRoute, aboutRoute])
 
 export const router = createRouter({routeTree})
 

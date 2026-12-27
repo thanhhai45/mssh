@@ -1,8 +1,9 @@
 import * as React from 'react'
 import {Link, useRouterState} from '@tanstack/react-router'
-import {History, LockKeyhole, Palette, ShieldCheck} from 'lucide-react'
+import {History, Info, LockKeyhole, Palette, ShieldCheck} from 'lucide-react'
 
 import {SidebarBrand} from '@/components/sidebar-brand'
+import {UpdateCard} from '@/components/update-card'
 import {WorkspaceNav} from '@/components/workspace-nav'
 import {
     Sidebar,
@@ -70,6 +71,18 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
                                     </Link>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton
+                                    asChild
+                                    isActive={pathname === '/about'}
+                                    tooltip="About"
+                                >
+                                    <Link to="/about">
+                                        <Info/>
+                                        <span>About</span>
+                                    </Link>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
                             {lock?.enabled && (
                                 <SidebarMenuItem>
                                     <SidebarMenuButton onClick={lockNow} tooltip={`Lock now (${label('lock')})`}>
@@ -82,6 +95,7 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
                     </SidebarGroupContent>
                 </SidebarGroup>
             </SidebarContent>
+            <UpdateCard/>
             <SidebarRail/>
         </Sidebar>
     )
