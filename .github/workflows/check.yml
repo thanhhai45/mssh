@@ -305,6 +305,21 @@ jobs:
               throw "mssh is running but WebView2 never started"
             }
             Stop-Process -Id $app.Id
+
+      - name: Installs over itself, the way an update does
+        shell: pwsh
+        run: |
+            $installer = Get-ChildItem build/bin/*-installer.exe
+            $folder = "$env:ProgramFiles\HaNo\mssh"
+            $exe = "$folder\mssh.exe"
+            Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force
+            Remove-Item $exe
+            Start-Process $installer.FullName -ArgumentList "/S /D=$folder" -Wait
+            if (-not (Test-Path $exe)) { throw "the second install put nothing at $exe" }
+            $app = Start-Process $exe -PassThru
+            Start-Sleep -Seconds 10
+            if ($app.HasExited) { throw "mssh exited with code $($app.ExitCode)" }
+            Stop-Process -Id $app.Id
       
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
