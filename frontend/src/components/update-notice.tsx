@@ -85,12 +85,14 @@ export function UpdateNotice({update}: {update: UpdateState}) {
             )}
             {(phase === 'available' || phase === 'failed' || phase === 'ready') && (
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Button size="sm" variant="link" className="px-0" onClick={() => openExternal(update.notesUrl)}>
-                        {phase === 'failed' ? 'Download page' : "What's new"}
+                    <Button
+                        size="sm"
+                        variant={manual ? 'default' : 'link'}
+                        className={manual ? undefined : 'px-0'}
+                        onClick={() => openExternal(update.notesUrl)}
+                    >
+                        {manual || phase === 'failed' ? 'Download page' : "What's new"}
                     </Button>
-                    {phase === 'available' && manual && (
-                        <Button size="sm" onClick={() => openExternal(update.notesUrl)}>Download page</Button>
-                    )}
                     {phase === 'available' && !manual && (
                         <Button size="sm" onClick={() => void attempt(api.downloadUpdate)}>Update</Button>
                     )}
