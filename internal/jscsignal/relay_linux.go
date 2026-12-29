@@ -6,6 +6,7 @@ package jscsignal
 #cgo pkg-config: javascriptcoregtk-4.1
 #cgo LDFLAGS: -lpthread
 #define _GNU_SOURCE
+#include <fcntl.h>
 #include <jsc/jsc.h>
 #include <pthread.h>
 #include <signal.h>
@@ -91,6 +92,38 @@ static int install(void) {
 	suspend.sa_flags |= SA_ONSTACK;
 	return sigaction(suspendSignal, &suspend, NULL);
 }
+
+static int keepChildSignalOnAlternateStack(void) {
+	int gate[2];
+	if (pipe2(gate, O_CLOEXEC) != 0) return -1;
+
+	sigset_t all, before;
+	sigfillset(&all);
+	pthread_sigmask(SIG_SETMASK, &all, &before);
+	pid_t child = fork();
+	if (child == 0) {
+		char byte;
+		close(gate[1]);
+		while (read(gate[0], &byte, 1) < 0) {}
+		_exit(0);
+	}
+	pthread_sigmask(SIG_SETMASK, &before, NULL);
+	close(gate[0]);
+	if (child < 0) {
+		close(gate[1]);
+		return -1;
+	}
+
+	g_child_watch_source_new(child);
+	struct sigaction action;
+	int failed = sigaction(SIGCHLD, NULL, &action);
+	if (!failed && !(action.sa_flags & SA_ONSTACK) && action.sa_handler != SIG_DFL) {
+		action.sa_flags |= SA_ONSTACK;
+		failed = sigaction(SIGCHLD, &action, NULL);
+	}
+	close(gate[1]);
+	return failed;
+}
 */
 import "C"
 
@@ -106,6 +139,9 @@ func init() {
 func Install() error {
 	if C.install() != 0 {
 		return errors.New("could not take over WebKit's suspend signal")
+	}
+	if C.keepChildSignalOnAlternateStack() != 0 {
+		return errors.New("could not move GLib's child signal to the alternate stack")
 	}
 	return nil
 }

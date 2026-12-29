@@ -10,6 +10,7 @@ import (
 )
 
 var rounds, damaged int
+var children, damagedByChildren int
 var installError error
 
 func TestMain(m *testing.M) {
@@ -17,6 +18,7 @@ func TestMain(m *testing.M) {
 		installError = jscsignal.Install()
 	}
 	rounds, damaged = Run(10)
+	children, damagedByChildren = RunChildren(5)
 	os.Exit(m.Run())
 }
 
@@ -31,4 +33,17 @@ func TestWebKitLeavesGoroutineStacksAlone(t *testing.T) {
 		t.Errorf("a goroutine stack was overwritten %d times in %d rounds", damaged, rounds)
 	}
 	t.Logf("%d rounds", rounds)
+}
+
+func TestChildExitLeavesGoroutineStacksAlone(t *testing.T) {
+	if installError != nil {
+		t.Fatal(installError)
+	}
+	if children <= 0 {
+		t.Fatal("no child process ran")
+	}
+	if damagedByChildren > 0 {
+		t.Errorf("a goroutine stack was overwritten %d times by %d children", damagedByChildren, children)
+	}
+	t.Logf("%d children", children)
 }
