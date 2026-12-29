@@ -75,8 +75,8 @@ have not been tried by hand yet. There is no ARM AppImage.
 
 **The AppImage** carries GTK and WebKitGTK inside it, so it needs nothing
 installed beyond what any desktop already has — fonts, X11 or Wayland, OpenGL.
-It is larger than the packages (around 90 MB against 15) and does not update
-itself. On Wayland it runs through XWayland.
+It is larger than the packages (around 90 MB against 15). On Wayland it runs
+through XWayland.
 
 The packages are not signed, which is why openSUSE needs
 `--allow-unsigned-rpm`. apt and dnf install a local file without asking.
@@ -108,6 +108,27 @@ and its web view checked on each change — but nobody has used it by hand yet.
 The Files drawer is not available on System SSH connections there (see
 [Connection kinds](#connection-kinds)). On a Windows on ARM machine the x64
 build runs under Windows' own emulation.
+
+### Updating
+
+From 2.0.3 on, mssh looks for a new version when it starts and once a day. When
+there is one, a card appears at the bottom of the sidebar: **Update** downloads
+it, **Restart** installs it and opens the new version. Nothing is downloaded or
+installed until you press them, and open sessions are never closed without
+asking. Versions before 2.0.3 have to be replaced by hand once.
+
+| Installed with | What happens |
+|---|---|
+| macOS app | replaces itself where it is |
+| Windows installer | Windows asks for administrator rights, then the installer runs silently |
+| `.deb`, `.rpm` | your system asks for your password, then installs the package |
+| AppImage | replaces its own file and keeps the file's name |
+| Windows `.zip`, or a copy mssh cannot change | tells you, and links to the download page |
+
+Each update is checked against a signature made by this repository's release
+workflow before anything is installed. mssh sends nothing about you or your
+connections; GitHub sees a download, as it would from a browser. Turn the
+automatic check off, or check by hand, under **About**.
 
 ### Verifying a download
 
@@ -499,6 +520,7 @@ internal/secrets/        the password vault contract, and the one-time move off 
 internal/transport/      one Dialer per connection kind; SFTP on SSH sessions
 internal/session/        live sessions, kept alive independently of the UI
 internal/files/          directory listing and file transfers over SFTP
+internal/update/         finds, verifies and installs new versions; sign/ signs them on release
 
 frontend/src/
     lib/api.ts                 the only module that imports the Wails bindings

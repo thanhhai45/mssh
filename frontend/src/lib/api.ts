@@ -1,6 +1,6 @@
 import * as App from '../../wailsjs/go/main/App';
-import {EventsOn} from '../../wailsjs/runtime/runtime';
-import type {applock, docker, files, logs, metrics, probe, session, store, transport, vault} from '../../wailsjs/go/models';
+import {BrowserOpenURL, EventsOn} from '../../wailsjs/runtime/runtime';
+import type {applock, docker, files, logs, main, metrics, probe, session, store, transport, update, vault} from '../../wailsjs/go/models';
 import {asSessionId, type SessionId} from './ids';
 
 /* ---------------- Types ---------------- */
@@ -15,6 +15,10 @@ export type SessionInfo = Omit<session.Info, 'sessionId'> & {sessionId: SessionI
 export type AWSShellPreview = transport.AWSShellPreview;
 export type LockState = applock.State;
 export type SlotInfo = vault.SlotInfo;
+export type UpdatePhase =
+  | 'disabled' | 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'installing' | 'failed';
+export type UpdateState = Omit<update.State, 'phase'> & {phase: UpdatePhase};
+export type UpdateBlockers = main.UpdateBlockers;
 export type HostKeyPrompt = transport.HostKeyPrompt;
 export type SessionLogEntry = store.SessionLogEntry;
 export type SessionLogFilter = store.SessionLogFilter;
@@ -252,6 +256,13 @@ function fullSessionLogFilter(filter: Partial<SessionLogFilter>): SessionLogFilt
 /* ---------------- Calls ---------------- */
 
 export const api = {
+  updateState: (): Promise<UpdateState> => App.UpdateState() as Promise<UpdateState>,
+  checkForUpdate: (): Promise<UpdateState> => App.CheckForUpdate() as Promise<UpdateState>,
+  downloadUpdate: (): Promise<void> => App.DownloadUpdate(),
+  updateBlockers: (): Promise<UpdateBlockers> => App.UpdateBlockers(),
+  installUpdate: (accepted: UpdateBlockers): Promise<boolean> => App.InstallUpdate(accepted),
+  updateAutomatic: (): Promise<boolean> => App.UpdateAutomatic(),
+  setUpdateAutomatic: (on: boolean): Promise<void> => App.SetUpdateAutomatic(on),
   listWorkspaces: (): Promise<Workspace[]> => App.ListWorkspaces(),
   getWorkspace: (id: string): Promise<Workspace> => App.GetWorkspace(id),
   createWorkspace: (input: WorkspaceInput): Promise<Workspace> => App.CreateWorkspace(input),
@@ -424,6 +435,14 @@ export function onDocker(connectionId: string, handler: (update: DockerUpdate) =
 
 export function onLockChanged(handler: (state: LockState) => void): () => void {
   return EventsOn('applock:changed', handler);
+}
+
+export function onUpdateChanged(handler: (state: UpdateState) => void): () => void {
+  return EventsOn('update:changed', handler);
+}
+
+export function openExternal(url: string) {
+  BrowserOpenURL(url);
 }
 
 export type RemoteFileFailure = {

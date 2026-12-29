@@ -21,6 +21,30 @@ static int run(int seconds) {
 	g_object_unref(context);
 	return rounds;
 }
+
+static void onChildExit(GPid pid, gint status, gpointer exited) {
+	*(int *)exited = 1;
+	g_spawn_close_pid(pid);
+}
+
+static int runChildren(int seconds) {
+	char *command[] = {"true", NULL};
+	gint64 end = g_get_monotonic_time() + seconds * G_USEC_PER_SEC;
+	int children = 0;
+	while (g_get_monotonic_time() < end) {
+		GPid pid;
+		int exited = 0;
+		if (!g_spawn_async(NULL, command, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD,
+				NULL, NULL, &pid, NULL)) return -1;
+		g_child_watch_add(pid, onChildExit, &exited);
+		while (!exited) {
+			goWatchStack();
+			g_main_context_iteration(NULL, FALSE);
+		}
+		children++;
+	}
+	return children;
+}
 */
 import "C"
 
@@ -69,4 +93,10 @@ func Run(seconds int) (rounds int, damaged int) {
 	overwritten = 0
 	rounds = int(C.run(C.int(seconds)))
 	return rounds, overwritten
+}
+
+func RunChildren(seconds int) (children int, damaged int) {
+	overwritten = 0
+	children = int(C.runChildren(C.int(seconds)))
+	return children, overwritten
 }

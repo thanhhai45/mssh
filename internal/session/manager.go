@@ -132,6 +132,12 @@ func (manager *Manager) forget(sessionID string) {
 	delete(manager.sessions, sessionID)
 }
 
+func (manager *Manager) Count() int {
+	manager.mutex.RLock()
+	defer manager.mutex.RUnlock()
+	return len(manager.sessions)
+}
+
 func (manager *Manager) lookup(sessionID string) transport.Session {
 	manager.mutex.RLock()
 	defer manager.mutex.RUnlock()
