@@ -150,8 +150,8 @@ export function ImportAWSFromShell(arg1) {
   return window['go']['main']['App']['ImportAWSFromShell'](arg1);
 }
 
-export function InstallUpdate() {
-  return window['go']['main']['App']['InstallUpdate']();
+export function InstallUpdate(arg1) {
+  return window['go']['main']['App']['InstallUpdate'](arg1);
 }
 
 export function ListConnections(arg1) {

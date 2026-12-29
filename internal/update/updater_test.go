@@ -218,7 +218,7 @@ func TestInstallOnce(t *testing.T) {
 	waitPhase(t, updater, PhaseReady)
 
 	installs := 0
-	updater.install = func(Target, string) (func() error, error) {
+	updater.install = func(Target, string, string) (func() error, error) {
 		installs++
 		return func() error { return nil }, nil
 	}
@@ -242,7 +242,7 @@ func TestInstallChangedFile(t *testing.T) {
 			return nil
 		}
 	})
-	updater.install = func(Target, string) (func() error, error) {
+	updater.install = func(Target, string, string) (func() error, error) {
 		t.Error("installed a file changed after its download")
 		return nil, nil
 	}
@@ -341,4 +341,140 @@ func TestAutomaticChecks(t *testing.T) {
 	}
 	t.Error("never checked again")
 	updater.Stop()
+}
+
+func readyUpdater(t *testing.T, directory string) *Updater {
+	t.Helper()
+	updater := newUpdater(t, func(options *Options) { options.Directory = directory })
+	updater.Check(t.Context())
+	if err := updater.Download(); err != nil {
+		t.Fatal(err)
+	}
+	waitPhase(t, updater, PhaseReady)
+	return updater
+}
+
+func TestSecondWindowLeavesTheFirstAlone(t *testing.T) {
+	newRelease(t, "2.0.4", "test")
+	directory := filepath.Join(t.TempDir(), "update")
+	first := readyUpdater(t, directory)
+	stage := filepath.Join(t.TempDir(), ".mssh-update-1")
+	if err := os.MkdirAll(stage, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	second := newUpdater(t, func(options *Options) {
+		options.Directory = directory
+		options.Target.Path = filepath.Join(filepath.Dir(stage), "mssh.app")
+		options.Pending = "2.0.4"
+		options.SetPending = func(string) error {
+			t.Error("the second window touched the pending version")
+			return nil
+		}
+	})
+	if state := second.State(); state.Phase != PhaseIdle {
+		t.Errorf("second window: %+v", state)
+	}
+	if _, err := os.Stat(stage); err != nil {
+		t.Errorf("the second window removed a stage in use: %v", err)
+	}
+	second.Check(t.Context())
+	if err := second.Download(); err == nil {
+		t.Error("two windows downloaded at once")
+	}
+	if state := second.State(); state.Phase != PhaseAvailable {
+		t.Errorf("second window after refusing: %+v", state)
+	}
+
+	first.install = func(Target, string, string) (func() error, error) {
+		return func() error { return nil }, nil
+	}
+	if _, err := first.Install(); err != nil {
+		t.Errorf("first window: %v", err)
+	}
+}
+
+func TestFailureFreesTheOtherWindow(t *testing.T) {
+	release := newRelease(t, "2.0.4", "test")
+	release.breakFirst = true
+	directory := filepath.Join(t.TempDir(), "update")
+	first := newUpdater(t, func(options *Options) { options.Directory = directory })
+	first.Check(t.Context())
+	if err := first.Download(); err != nil {
+		t.Fatal(err)
+	}
+	waitPhase(t, first, PhaseFailed)
+	readyUpdater(t, directory)
+}
+
+func TestPostponedInstallRunsOnce(t *testing.T) {
+	newRelease(t, "2.0.4", "test")
+	updater := readyUpdater(t, filepath.Join(t.TempDir(), "update"))
+	installs, relaunches := 0, 0
+	updater.install = func(Target, string, string) (func() error, error) {
+		installs++
+		if !updater.Installing() {
+			t.Error("Installing() is false during the install")
+		}
+		return func() error { relaunches++; return nil }, nil
+	}
+	if _, err := updater.Install(); err != nil {
+		t.Fatal(err)
+	}
+	if updater.Installing() {
+		t.Error("Installing() stays true after the install, so the app could not quit")
+	}
+	updater.Postpone()
+	if state := updater.State(); state.Phase != PhaseReady || state.Latest != "2.0.4" {
+		t.Errorf("postponed: %+v", state)
+	}
+	relaunch, err := updater.Install()
+	if err != nil || relaunch() != nil {
+		t.Fatalf("second try: %v", err)
+	}
+	if installs != 1 || relaunches != 1 {
+		t.Errorf("installs = %d, relaunches = %d", installs, relaunches)
+	}
+}
+
+func TestFailedAutomaticCheckIsRetried(t *testing.T) {
+	release := newRelease(t, "2.0.4", "test")
+	good := release.payload
+	release.payload = []byte("<html>")
+	updater := newUpdater(t, nil)
+	updater.SetAutomatic(true)
+	updater.check(t.Context(), false)
+	if !updater.due() {
+		t.Error("a failed check used up the day")
+	}
+	release.payload = good
+	updater.check(t.Context(), false)
+	if updater.due() {
+		t.Error("due again right after a good check")
+	}
+}
+
+func TestFailedCheckKeepsKnownUpdate(t *testing.T) {
+	release := newRelease(t, "2.0.4", "test")
+	updater := newUpdater(t, nil)
+	updater.Check(t.Context())
+	release.payload = []byte("<html>")
+	state := updater.Check(t.Context())
+	if state.Phase != PhaseAvailable || state.Latest != "2.0.4" || state.Message == "" {
+		t.Errorf("state = %+v", state)
+	}
+	if err := updater.Download(); err != nil {
+		t.Fatal(err)
+	}
+	waitPhase(t, updater, PhaseReady)
+}
+
+func TestPendingHintForInstaller(t *testing.T) {
+	newRelease(t, "2.0.4", "test")
+	updater := newUpdater(t, func(options *Options) {
+		options.Target.Kind = KindInstaller
+		options.Pending = "2.0.4"
+	})
+	if message := updater.State().Message; !strings.Contains(message, "other mssh window") {
+		t.Errorf("message = %q", message)
+	}
 }

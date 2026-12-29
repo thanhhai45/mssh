@@ -19,6 +19,10 @@ func fileOf(content []byte) File {
 	return File{Name: "mssh.zip", Size: int64(len(content)), SHA256: hex.EncodeToString(sum[:])}
 }
 
+func sumOf(content string) string {
+	return fileOf([]byte(content)).SHA256
+}
+
 func serve(t *testing.T, handler http.HandlerFunc) *httptest.Server {
 	t.Helper()
 	server := httptest.NewServer(handler)

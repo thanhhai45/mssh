@@ -20,7 +20,7 @@ func TestInstallAppImage(t *testing.T) {
 	if err := os.WriteFile(next, []byte("new"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := install(Target{Kind: KindAppImage, Path: image}, next); err != nil {
+	if _, err := install(Target{Kind: KindAppImage, Path: image}, next, sumOf("new")); err != nil {
 		t.Fatal(err)
 	}
 	content, err := os.ReadFile(image)
@@ -40,7 +40,7 @@ func TestInstallAppImageFails(t *testing.T) {
 	if err := os.WriteFile(image, []byte("old"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := install(Target{Kind: KindAppImage, Path: image}, filepath.Join(t.TempDir(), "missing")); err == nil {
+	if _, err := install(Target{Kind: KindAppImage, Path: image}, filepath.Join(t.TempDir(), "missing"), sumOf("new")); err == nil {
 		t.Error("installed a missing file")
 	}
 	if content, _ := os.ReadFile(image); string(content) != "old" {
@@ -48,6 +48,22 @@ func TestInstallAppImageFails(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(filepath.Dir(image)); len(entries) != 1 {
 		t.Errorf("left %v", entries)
+	}
+}
+
+func TestInstallAppImageChanged(t *testing.T) {
+	image := filepath.Join(t.TempDir(), "mssh.AppImage")
+	next := filepath.Join(t.TempDir(), "download")
+	for path, content := range map[string]string{image: "old", next: "ne"} {
+		if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := install(Target{Kind: KindAppImage, Path: image}, next, sumOf("new")); err == nil {
+		t.Error("installed a truncated file")
+	}
+	if content, _ := os.ReadFile(image); string(content) != "old" {
+		t.Errorf("content = %q", content)
 	}
 }
 

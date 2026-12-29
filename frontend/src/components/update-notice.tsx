@@ -40,30 +40,36 @@ function titleOf(update: UpdateState): string {
 
 export function UpdateNotice({update}: {update: UpdateState}) {
     const [blockers, setBlockers] = useState<UpdateBlockers | null>(null)
+    const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
     async function attempt(action: () => Promise<void>) {
+        if (busy) return
+        setBusy(true)
         setError(null)
         try {
             await action()
         } catch (err) {
             setError(errorMessage(err))
+        } finally {
+            setBusy(false)
         }
     }
 
-    function restart() {
+    async function install(accepted: UpdateBlockers) {
         setBlockers(null)
-        void attempt(api.installUpdate)
+        const restarting = await api.installUpdate(accepted)
+        if (!restarting) setBlockers(await api.updateBlockers())
     }
 
     async function askToRestart() {
         const open = await api.updateBlockers()
         if (open.sessions + open.transfers > 0) setBlockers(open)
-        else await api.installUpdate()
+        else await install(open)
     }
 
     const {phase, manual} = update
-    const message = update.message || (phase === 'failed' ? null : error)
+    const message = error ?? update.message
 
     return (
         <div className="grid gap-2 text-sm">
@@ -94,15 +100,15 @@ export function UpdateNotice({update}: {update: UpdateState}) {
                         {manual || phase === 'failed' ? 'Download page' : "What's new"}
                     </Button>
                     {phase === 'available' && !manual && (
-                        <Button size="sm" onClick={() => void attempt(api.downloadUpdate)}>Update</Button>
+                        <Button size="sm" disabled={busy} onClick={() => void attempt(api.downloadUpdate)}>Update</Button>
                     )}
                     {phase === 'failed' && (
-                        <Button size="sm" variant="outline" onClick={() => void attempt(api.downloadUpdate)}>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => void attempt(api.downloadUpdate)}>
                             Try again
                         </Button>
                     )}
                     {phase === 'ready' && (
-                        <Button size="sm" onClick={() => void attempt(askToRestart)}>Restart</Button>
+                        <Button size="sm" disabled={busy} onClick={() => void attempt(askToRestart)}>Restart</Button>
                     )}
                 </div>
             )}
@@ -115,7 +121,7 @@ export function UpdateNotice({update}: {update: UpdateState}) {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <Button onClick={restart}>Restart and update</Button>
+                        <Button disabled={busy} onClick={() => blockers && void attempt(() => install(blockers))}>Restart and update</Button>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>

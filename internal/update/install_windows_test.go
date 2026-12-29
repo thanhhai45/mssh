@@ -38,39 +38,55 @@ func waitFor(t *testing.T, path string) string {
 	return ""
 }
 
-func TestRelaunchReopensAfterFailedInstaller(t *testing.T) {
+func buildHelpers(t *testing.T) (app string, installer string, sum string) {
+	t.Helper()
 	previous := elevation
 	elevation = ""
 	t.Cleanup(func() { elevation = previous })
-
 	source := filepath.Join(t.TempDir(), "main.go")
 	if err := os.WriteFile(source, []byte(helperSource), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	folder := filepath.Join(t.TempDir(), "Công cụ của tôi")
-	app := filepath.Join(folder, "mssh.exe")
-	installer := filepath.Join(folder, "mssh-installer.exe")
+	app = filepath.Join(folder, "mssh.exe")
+	installer = filepath.Join(folder, "mssh-installer.exe")
 	for _, output := range []string{app, installer} {
 		if message, err := exec.Command("go", "build", "-o", output, source).CombinedOutput(); err != nil {
 			t.Fatalf("%v\n%s", err, message)
 		}
 	}
-
-	if _, err := install(Target{Kind: KindInstaller, Path: app}, installer); err != nil {
+	content, err := os.ReadFile(installer)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := runInstaller(0, app, installer); err != nil {
+	return app, installer, sumOf(string(content))
+}
+
+func TestRelaunchReopensAfterFailedInstaller(t *testing.T) {
+	app, installer, sum := buildHelpers(t)
+	if err := runInstaller(0, app, installer, sum); err != nil {
 		t.Fatal(err)
 	}
 	arguments := waitFor(t, installer+".ran")
-	if !strings.HasPrefix(arguments, "/S /D=") || !strings.HasSuffix(arguments, folder) {
+	if !strings.HasPrefix(arguments, "/S /D=") || !strings.HasSuffix(arguments, filepath.Dir(app)) {
 		t.Errorf("installer arguments = %q", arguments)
 	}
 	waitFor(t, app+".ran")
 }
 
+func TestRelaunchSkipsChangedInstaller(t *testing.T) {
+	app, installer, _ := buildHelpers(t)
+	if err := runInstaller(0, app, installer, sumOf("another file")); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, app+".ran")
+	if _, err := os.Stat(installer + ".ran"); err == nil {
+		t.Error("ran an installer that was changed after its download")
+	}
+}
+
 func TestInstallMissingInstaller(t *testing.T) {
-	if _, err := install(Target{Kind: KindInstaller, Path: `C:\mssh.exe`}, filepath.Join(t.TempDir(), "x.exe")); err == nil {
+	if _, err := install(Target{Kind: KindInstaller, Path: `C:\mssh.exe`}, filepath.Join(t.TempDir(), "x.exe"), ""); err == nil {
 		t.Error("accepted a missing installer")
 	}
 }

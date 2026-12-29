@@ -87,7 +87,7 @@ export function HostKeyQuestion(arg1:string):Promise<transport.HostKeyPrompt>;
 
 export function ImportAWSFromShell(arg1:string):Promise<void>;
 
-export function InstallUpdate():Promise<void>;
+export function InstallUpdate(arg1:main.UpdateBlockers):Promise<boolean>;
 
 export function ListConnections(arg1:string):Promise<Array<store.Connection>>;
 

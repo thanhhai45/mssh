@@ -1,6 +1,8 @@
 package update
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -10,11 +12,11 @@ import (
 	"strings"
 )
 
-func install(target Target, file string) (func() error, error) {
+func install(target Target, file string, sum string) (func() error, error) {
 	var err error
 	switch target.Kind {
 	case KindAppImage:
-		err = replaceImage(target.Path, file)
+		err = replaceImage(target.Path, file, sum)
 	case KindDeb, KindRPM:
 		err = installPackage(target.Kind, file)
 	default:
@@ -28,7 +30,7 @@ func install(target Target, file string) (func() error, error) {
 	}, nil
 }
 
-func replaceImage(image string, file string) error {
+func replaceImage(image string, file string, sum string) error {
 	info, err := os.Stat(image)
 	if err != nil {
 		return err
@@ -43,7 +45,11 @@ func replaceImage(image string, file string) error {
 	if err != nil {
 		return err
 	}
-	_, err = io.Copy(next, source)
+	hash := sha256.New()
+	_, err = io.Copy(io.MultiWriter(next, hash), source)
+	if err == nil && !strings.EqualFold(hex.EncodeToString(hash.Sum(nil)), sum) {
+		err = errors.New("the downloaded update was changed on disk")
+	}
 	if err == nil {
 		err = next.Chmod(info.Mode().Perm() | 0o100)
 	}

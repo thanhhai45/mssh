@@ -92,7 +92,7 @@ func (app *App) DownloadUpdate() error {
 }
 
 func (app *App) UpdateBlockers() UpdateBlockers {
-	blockers := UpdateBlockers{Sessions: len(app.sessions.OpenSessions())}
+	blockers := UpdateBlockers{Sessions: app.sessions.Count()}
 	for _, transfer := range app.transfers.List() {
 		if transfer.State == files.TransferRunning {
 			blockers.Transfers++
@@ -101,19 +101,27 @@ func (app *App) UpdateBlockers() UpdateBlockers {
 	return blockers
 }
 
-func (app *App) InstallUpdate() error {
+func (app *App) InstallUpdate(accepted UpdateBlockers) (bool, error) {
 	if err := app.requireUnlocked(); err != nil {
-		return err
+		return false, err
 	}
 	relaunch, err := app.updates.Install()
 	if err != nil {
-		return err
+		return false, err
+	}
+	if open := app.UpdateBlockers(); open.Sessions > accepted.Sessions || open.Transfers > accepted.Transfers {
+		app.updates.Postpone()
+		return false, nil
 	}
 	if err := relaunch(); err != nil {
-		return err
+		return false, err
 	}
 	runtime.Quit(app.appContext)
-	return nil
+	return true, nil
+}
+
+func (app *App) beforeClose(context.Context) bool {
+	return app.updates.Installing()
 }
 
 func (app *App) UpdateAutomatic() bool {

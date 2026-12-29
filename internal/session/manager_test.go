@@ -135,6 +135,17 @@ func TestTwoSessionsToTheSameConnection(t *testing.T) {
 	}
 }
 
+func TestCountIncludesSessionsStillDialling(t *testing.T) {
+	manager := newTestManager(&fakeDialer{})
+	open(t, manager, "s1", "conn-a")
+	if err := manager.reserve("s2", "conn-a"); err != nil {
+		t.Fatal(err)
+	}
+	if got := manager.Count(); got != 2 {
+		t.Errorf("Count = %d, want 2", got)
+	}
+}
+
 func TestWriteGoesToTheRightSession(t *testing.T) {
 	dialer := &fakeDialer{}
 	manager := newTestManager(dialer)

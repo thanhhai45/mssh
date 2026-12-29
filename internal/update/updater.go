@@ -39,6 +39,8 @@ var (
 	checkEvery      = 24 * time.Hour
 )
 
+var errOtherWindow = errors.New("another mssh window is already updating")
+
 var errNothingToInstall = errors.New("there is no update ready to install")
 
 type State struct {
@@ -63,7 +65,7 @@ type Options struct {
 type Updater struct {
 	options Options
 	client  *http.Client
-	install func(target Target, file string) (func() error, error)
+	install func(target Target, file string, sum string) (func() error, error)
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -73,6 +75,9 @@ type Updater struct {
 	state     State
 	manifest  Manifest
 	ready     string
+	relaunch  func() error
+	busy      bool
+	lock      *os.File
 	automatic bool
 	lastCheck time.Time
 }
@@ -108,17 +113,48 @@ func (updater *Updater) Start(automatic bool) {
 	if publicKey == "" {
 		return
 	}
-	cleanUp(updater.options.Target)
-	if err := os.RemoveAll(updater.options.Directory); err != nil {
-		log.Printf("mssh: update: %v", err)
-	}
 
 	updater.mutex.Lock()
 	updater.automatic = automatic
-	updater.publish(updater.firstState())
+	first := State{Phase: PhaseIdle}
+	if err := updater.acquire(); err == nil {
+		cleanUp(updater.options.Target)
+		if err := os.RemoveAll(updater.options.Directory); err != nil {
+			log.Printf("mssh: update: %v", err)
+		}
+		first = updater.firstState()
+		updater.release()
+	}
+	updater.publish(first)
 	updater.mutex.Unlock()
 
 	updater.loop.Go(updater.run)
+}
+
+func (updater *Updater) acquire() error {
+	if updater.lock != nil {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(updater.options.Directory), 0o700); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(updater.options.Directory+".lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	if err := lockFile(file); err != nil {
+		_ = file.Close()
+		return errOtherWindow
+	}
+	updater.lock = file
+	return nil
+}
+
+func (updater *Updater) release() {
+	if updater.lock != nil {
+		_ = updater.lock.Close()
+		updater.lock = nil
+	}
 }
 
 func (updater *Updater) firstState() State {
@@ -132,12 +168,19 @@ func (updater *Updater) firstState() State {
 	if newer, err := Newer(pending, updater.options.Current); err != nil || !newer {
 		return State{Phase: PhaseIdle}
 	}
-	return State{Phase: PhaseFailed, Latest: pending, Message: "Update to " + pending + " did not finish"}
+	message := "Update to " + pending + " did not finish"
+	if updater.options.Target.Kind == KindInstaller {
+		message += ". Close every other mssh window, then try again"
+	}
+	return State{Phase: PhaseFailed, Latest: pending, Message: message}
 }
 
 func (updater *Updater) Stop() {
 	updater.cancel()
 	updater.loop.Wait()
+	updater.mutex.Lock()
+	defer updater.mutex.Unlock()
+	updater.release()
 }
 
 func (updater *Updater) SetAutomatic(on bool) {
@@ -165,12 +208,7 @@ func (updater *Updater) run() {
 func (updater *Updater) due() bool {
 	updater.mutex.Lock()
 	defer updater.mutex.Unlock()
-	now := time.Now().Round(0)
-	if !updater.automatic || now.Sub(updater.lastCheck) < checkEvery {
-		return false
-	}
-	updater.lastCheck = now
-	return true
+	return updater.automatic && time.Now().Round(0).Sub(updater.lastCheck) >= checkEvery
 }
 
 func (updater *Updater) Check(ctx context.Context) State {
@@ -194,6 +232,7 @@ func (updater *Updater) check(ctx context.Context, asked bool) State {
 		defer updater.mutex.Unlock()
 		return updater.state
 	}
+	known := updater.state
 	if asked {
 		updater.publish(State{Phase: PhaseChecking})
 	}
@@ -210,10 +249,19 @@ func (updater *Updater) check(ctx context.Context, asked bool) State {
 	if !updater.mayCheck(asked) {
 		return updater.state
 	}
+	if err == nil {
+		updater.lastCheck = time.Now().Round(0)
+	}
 	switch {
 	case err != nil:
 		log.Printf("mssh: update check: %v", err)
-		if asked {
+		switch {
+		case asked && known.Phase == PhaseAvailable:
+			if !known.Manual {
+				known.Message = explain(err)
+			}
+			updater.publish(known)
+		case asked:
 			updater.publish(State{Phase: PhaseFailed, Message: explain(err)})
 		}
 	case !newer:
@@ -262,6 +310,9 @@ func (updater *Updater) Download() error {
 	case state.Manual:
 		return errors.New(state.Message)
 	}
+	if err := updater.acquire(); err != nil {
+		return err
+	}
 	updater.publish(State{Phase: PhaseDownloading, Latest: state.Latest})
 	updater.loop.Go(updater.downloadLatest)
 	return nil
@@ -290,6 +341,7 @@ func (updater *Updater) downloadLatest() {
 		updater.mutex.Lock()
 		updater.manifest = manifest
 		if state := updater.available(manifest); state.Manual {
+			updater.release()
 			updater.publish(state)
 			updater.mutex.Unlock()
 			return
@@ -327,6 +379,8 @@ func (updater *Updater) fail(latest string, err error) {
 	updater.mutex.Lock()
 	defer updater.mutex.Unlock()
 	updater.manifest = Manifest{}
+	updater.relaunch = nil
+	updater.release()
 	updater.publish(State{Phase: PhaseFailed, Latest: latest, Message: explain(err)})
 }
 
@@ -336,10 +390,20 @@ func (updater *Updater) Install() (func() error, error) {
 		updater.mutex.Unlock()
 		return nil, errNothingToInstall
 	}
-	path, latest := updater.ready, updater.manifest.Version
+	path, latest, relaunch := updater.ready, updater.manifest.Version, updater.relaunch
 	file := updater.manifest.Files[updater.options.Target.Key]
 	updater.publish(State{Phase: PhaseInstalling, Latest: latest})
+	updater.busy = relaunch == nil
 	updater.mutex.Unlock()
+
+	if relaunch != nil {
+		return relaunch, nil
+	}
+	defer func() {
+		updater.mutex.Lock()
+		defer updater.mutex.Unlock()
+		updater.busy = false
+	}()
 
 	if err := checkFile(path, file); err != nil {
 		updater.fail(latest, err)
@@ -349,7 +413,7 @@ func (updater *Updater) Install() (func() error, error) {
 		updater.fail(latest, err)
 		return nil, err
 	}
-	relaunch, err := updater.install(updater.options.Target, path)
+	start, err := updater.install(updater.options.Target, path, file.SHA256)
 	if err != nil {
 		if clearErr := updater.options.SetPending(""); clearErr != nil {
 			log.Printf("mssh: update: %v", clearErr)
@@ -357,15 +421,36 @@ func (updater *Updater) Install() (func() error, error) {
 		updater.fail(latest, err)
 		return nil, err
 	}
-	return func() error {
-		err := relaunch()
+	relaunch = func() error {
+		err := start()
 		if err != nil {
 			log.Printf("mssh: update: %v", err)
 			err = errors.New("mssh could not restart itself. Quit it and open it again")
+			if updater.options.Target.Kind == KindInstaller {
+				err = errors.New("the installer could not be started")
+			}
 			updater.fail(latest, err)
 		}
 		return err
-	}, nil
+	}
+	updater.mutex.Lock()
+	defer updater.mutex.Unlock()
+	updater.relaunch = relaunch
+	return relaunch, nil
+}
+
+func (updater *Updater) Postpone() {
+	updater.mutex.Lock()
+	defer updater.mutex.Unlock()
+	if updater.state.Phase == PhaseInstalling && updater.relaunch != nil {
+		updater.publish(State{Phase: PhaseReady, Latest: updater.state.Latest, Percent: 100})
+	}
+}
+
+func (updater *Updater) Installing() bool {
+	updater.mutex.Lock()
+	defer updater.mutex.Unlock()
+	return updater.busy
 }
 
 func checkFile(path string, file File) error {

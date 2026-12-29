@@ -79,7 +79,7 @@ func TestInstallApp(t *testing.T) {
 	makeBundle(t, next, bundleIdentifier, "new")
 
 	target := Target{Kind: KindApp, Path: app}
-	relaunch, err := install(target, zipOf(t, next))
+	relaunch, err := install(target, zipOf(t, next), "")
 	if err != nil || relaunch == nil {
 		t.Fatalf("install: %v", err)
 	}
@@ -121,7 +121,7 @@ func TestInstallAppRejects(t *testing.T) {
 		folder := t.TempDir()
 		app := filepath.Join(folder, "mssh.app")
 		makeBundle(t, app, bundleIdentifier, "old")
-		if _, err := install(Target{Kind: KindApp, Path: app}, archive); err == nil {
+		if _, err := install(Target{Kind: KindApp, Path: app}, archive, ""); err == nil {
 			t.Errorf("%s: installed", name)
 		}
 		if got := markerOf(t, app); got != "old" {

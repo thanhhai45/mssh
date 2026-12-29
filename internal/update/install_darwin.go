@@ -13,7 +13,7 @@ import (
 
 const bundleIdentifier = "com.wails.mssh"
 
-func install(target Target, file string) (func() error, error) {
+func install(target Target, file string, _ string) (func() error, error) {
 	if target.Kind != KindApp {
 		return nil, fmt.Errorf("cannot install an update for %q", target.Kind)
 	}
